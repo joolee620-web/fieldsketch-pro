@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'fieldsketch-pwa-v1.0.0';
+const CACHE_VERSION = 'fieldsketch-pwa-v1.1.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -44,7 +44,6 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/index.html');
 
   if (isNavigation) {
-    // Network-First: 온라인이면 즉시 최신 index.html 수신, 오프라인이면 캐시 fallback
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -59,7 +58,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First: 아이콘/매니페스트 등 정적 자산
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

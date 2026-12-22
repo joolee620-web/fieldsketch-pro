@@ -1,7 +1,7 @@
 {
   "name": "FieldSketch Pro — 현장 실측",
   "short_name": "FieldSketch",
-  "description": "갤럭시 Z 폴드7 최적화 CAD 모바일 실측 스케치 웹 앱",
+  "description": "갤럭시 Z 폴드7 최적화 CAD 모바일 실측 스케치 & 현장 워크스페이스",
   "display": "standalone",
   "orientation": "any",
   "start_url": "./",
