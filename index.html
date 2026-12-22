@@ -1,0 +1,4169 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark" data-hand="right">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FieldSketch">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-512.png">
+<title>FieldSketch Pro — CAD 모바일 실측</title>
+<style>
+  :root {
+    --bg: #0c1220;
+    --panel: rgba(15, 23, 42, 0.94);
+    --panel-solid: #111a2c;
+    --surface: #0f172a;
+    --surface-2: #1a263e;
+    --border: rgba(148, 163, 184, 0.18);
+    --border-strong: rgba(148, 163, 184, 0.34);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --subtle: #64748b;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --teal: #14b8a6;
+    --teal-soft: rgba(20, 184, 166, 0.16);
+    --danger: #ef4444;
+    --danger-soft: rgba(239, 68, 68, 0.14);
+    --amber: #f59e0b;
+    --glass: rgba(15, 23, 42, 0.78);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+  }
+
+  html[data-theme="light"] {
+    --bg: #e9eef4;
+    --panel: rgba(255, 255, 255, 0.96);
+    --panel-solid: #ffffff;
+    --surface: #f4f7fa;
+    --surface-2: #e2e8f0;
+    --border: rgba(15, 23, 42, 0.1);
+    --border-strong: rgba(15, 23, 42, 0.22);
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.11);
+    --teal: #0d9488;
+    --teal-soft: rgba(13, 148, 136, 0.11);
+    --danger: #dc2626;
+    --danger-soft: rgba(220, 38, 38, 0.09);
+    --glass: rgba(255, 255, 255, 0.86);
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.13);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* ==================== 풀스크린 4중 캔버스 ==================== */
+  .fs-canvas-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .fs-canvas-wrap canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    pointer-events: none;
+  }
+  #fs-layer-ui { pointer-events: auto; }
+
+  /* ==================== 미니멀 코너 크롬 (캔버스 중앙 100% 개방) ==================== */
+  .fs-top-rail {
+    position: fixed;
+    top: calc(10px + var(--safe-top));
+    left: calc(10px + var(--safe-left));
+    right: calc(10px + var(--safe-right));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .fs-top-rail > * { pointer-events: auto; }
+
+  .fs-brand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    max-width: min(58vw, 290px);
+    padding: 0 11px 0 8px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .fs-brand-chip:active { transform: scale(0.97); }
+  .fs-brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+  }
+  .fs-brand-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-sheet-tag {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 700;
+    flex-shrink: 0;
+    max-width: 72px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fs-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .fs-ico-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.08s, background 0.14s, border-color 0.14s;
+  }
+  .fs-ico-btn:active { transform: scale(0.92); }
+  .fs-ico-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .fs-ico-btn.accent {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .fs-ico-btn svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 1.75;
+    display: block;
+  }
+
+  /* 가장자리 스와이프 손잡이 탭 (우측/좌측) */
+  .fs-edge-tab {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 92px;
+    border-radius: 12px 0 0 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-right: none;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    z-index: 21;
+    touch-action: none;
+    padding: 0;
+    color: var(--muted);
+  }
+  .fs-edge-tab:active { background: var(--surface-2); }
+  .fs-edge-grip {
+    width: 3px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  .fs-edge-count {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  html[data-hand="left"] .fs-edge-tab {
+    right: auto;
+    left: 0;
+    border-radius: 0 12px 12px 0;
+    border-left: none;
+    border-right: 1px solid var(--border);
+  }
+  html[data-hand="left"] .fs-top-rail { flex-direction: row-reverse; }
+  html[data-hand="left"] .fs-zoom-corner { left: calc(10px + var(--safe-left)); right: auto; }
+  html[data-hand="left"] .fs-meta-corner { right: calc(12px + var(--safe-right)); left: auto; }
+
+  /* 줌/배율 미니 코너 */
+  .fs-meta-corner {
+    position: fixed;
+    left: calc(12px + var(--safe-left));
+    bottom: calc(14px + var(--safe-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 18;
+    pointer-events: none;
+  }
+  .fs-mini-stat {
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .fs-zoom-corner {
+    position: fixed;
+    right: calc(10px + var(--safe-right));
+    bottom: calc(14px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 18;
+  }
+
+  /* ==================== 하단 통합 영역: 컨텍스트 스트립 + 미니 독 + 스와이프 핸들 ==================== */
+  .fs-bottom-stack {
+    position: fixed;
+    left: 50%;
+    bottom: calc(10px + var(--safe-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    z-index: 22;
+    max-width: calc(100vw - 112px);
+    pointer-events: none;
+  }
+  .fs-bottom-stack > * { pointer-events: auto; }
+
+  @media (max-width: 520px) {
+    .fs-bottom-stack { max-width: calc(100vw - 20px); bottom: calc(8px + var(--safe-bottom)); }
+    .fs-meta-corner { bottom: calc(68px + var(--safe-bottom)); }
+    .fs-zoom-corner { bottom: calc(68px + var(--safe-bottom)); }
+  }
+
+  /* 슬림 컨텍스트 스트립 (지우개/정밀포인터/선택/다각형이 중앙 상단 대신 여기에 1줄로 통합!) */
+  .fs-context-strip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .fs-context-strip.show { display: inline-flex; }
+  .fs-context-strip::-webkit-scrollbar { display: none; }
+
+  .fs-ctx-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 0 3px;
+    max-width: 130px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-ctx-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--teal);
+    flex-shrink: 0;
+  }
+
+  /* 하단 미니 플로팅 독 + 상단 스와이프 핸들 */
+  .fs-dock-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 5px 5px;
+    border-radius: 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    touch-action: none;
+  }
+  .fs-dock-handle {
+    width: 34px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 2px 0 4px;
+    cursor: grab;
+  }
+  .fs-dock-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .fs-dock-btn {
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s;
+  }
+  .fs-dock-btn:active { background: var(--surface-2); }
+  .fs-dock-btn.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .fs-dock-btn.open {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+  }
+  .fs-dock-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.75;
+    flex-shrink: 0;
+  }
+  .fs-color-dot-mini {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  }
+  .fs-pill-count {
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ==================== 공통 버튼 & 입력 ==================== */
+  .fs-btn {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 12px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+  }
+  .fs-btn:active { transform: scale(0.96); }
+  .fs-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fs-btn.teal { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
+  .fs-btn.teal.active { background: var(--teal); color: #fff; }
+  .fs-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fs-btn.danger { background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.4); color: var(--danger); }
+  .fs-btn.sm { height: 32px; min-width: 32px; padding: 0 9px; font-size: 11.5px; border-radius: 8px; }
+  .fs-btn.xs { height: 28px; min-width: 28px; padding: 0 8px; font-size: 11px; border-radius: 7px; }
+  .fs-btn.full { width: 100%; }
+  .fs-btn svg { width: 15px; height: 15px; stroke-width: 1.75; }
+
+  .fs-range {
+    accent-color: var(--accent);
+    cursor: pointer;
+    width: 82px;
+  }
+  .fs-range.danger-accent { accent-color: var(--danger); }
+  .fs-range-val {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    min-width: 32px;
+    text-align: right;
+  }
+
+  /* ==================== 스와이프 서랍(Drawer) ==================== */
+  .fs-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.45);
+    display: none;
+    z-index: 40;
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  .fs-backdrop.show { display: block; }
+
+  .fs-drawer {
+    position: fixed;
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 50;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+  }
+
+  /* 하단 스와이프 시트 (도구 / 스타일) */
+  .fs-drawer.bottom {
+    left: 50%;
+    bottom: 0;
+    width: min(100vw, 520px);
+    max-height: min(74dvh, 580px);
+    border-radius: 22px 22px 0 0;
+    padding-bottom: var(--safe-bottom);
+    transform: translate(-50%, 104%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .fs-drawer.bottom.open {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* 사이드 스와이프 서랍 (핀 메모 / 시트·파일·삼성노트) */
+  .fs-drawer.side {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: min(92vw, 356px);
+    border-radius: 20px 0 0 20px;
+    padding-top: var(--safe-top);
+    padding-right: var(--safe-right);
+    padding-bottom: var(--safe-bottom);
+    transform: translateX(104%);
+  }
+  .fs-drawer.side.open { transform: translateX(0); }
+
+  html[data-hand="left"] .fs-drawer.side {
+    right: auto;
+    left: 0;
+    border-radius: 0 20px 20px 0;
+    padding-right: 0;
+    padding-left: var(--safe-left);
+    transform: translateX(-104%);
+  }
+  html[data-hand="left"] .fs-drawer.side.open { transform: translateX(0); }
+
+  @media (max-width: 699px) {
+    .fs-drawer.side {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-height: 82dvh;
+      border-radius: 22px 22px 0 0;
+      padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+      transform: translateY(104%);
+    }
+    .fs-drawer.side.open { transform: translateY(0); }
+    html[data-hand="left"] .fs-drawer.side { transform: translateY(104%); }
+    html[data-hand="left"] .fs-drawer.side.open { transform: translateY(0); }
+  }
+
+  .fs-sheet-grip {
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 9px auto 2px;
+    flex-shrink: 0;
+  }
+  .fs-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    touch-action: none;
+  }
+  .fs-drawer-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .fs-drawer-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    margin: 10px 16px 0;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .fs-drawer-tab {
+    height: 34px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .fs-drawer-tab.active {
+    background: var(--panel-solid);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  }
+  .fs-drawer-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    flex: 1;
+  }
+
+  /* 도구 그리드 & 스탬프 팔레트 */
+  .fs-tool-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+  .fs-tool-card {
+    min-height: 58px;
+    padding: 7px 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .fs-tool-card:active { transform: scale(0.95); }
+  .fs-tool-card.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .fs-tool-card.eraser-active {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .fs-tool-card svg { width: 20px; height: 20px; stroke-width: 1.7; }
+
+  .fs-stamp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  /* 시트(다중 도면) 리스트 */
+  .fs-sheet-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .fs-sheet-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .fs-sheet-row.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .fs-sheet-name-btn {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-sheet-meta {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* 스타일 폼 */
+  .fs-sec-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .fs-colors-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .fs-color-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+  .fs-color-dot.active {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px var(--panel-solid) inset;
+    transform: scale(1.1);
+  }
+  .fs-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .fs-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .fs-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .fs-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .fs-btn.osnap-end.active { background: rgba(16,185,129,0.2); border-color: #10b981; color: #34d399; }
+  .fs-btn.osnap-mid.active { background: rgba(245,158,11,0.2); border-color: #f59e0b; color: #fbbf24; }
+  .fs-btn.osnap-near.active { background: rgba(168,85,247,0.2); border-color: #a855f7; color: #c084fc; }
+  .fs-btn.osnap-grid.active { background: rgba(59,130,246,0.2); border-color: #3b82f6; color: #60a5fa; }
+  [data-theme="light"] .fs-btn.osnap-end.active { color: #047857; }
+  [data-theme="light"] .fs-btn.osnap-mid.active { color: #b45309; }
+  [data-theme="light"] .fs-btn.osnap-near.active { color: #7e22ce; }
+  [data-theme="light"] .fs-btn.osnap-grid.active { color: #1d4ed8; }
+  .fs-preview-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px; display: none; align-items: center; justify-content: center; }
+  .fs-preview-box img { display: block; max-width: 100%; max-height: 240px; width: auto; height: auto; border-radius: 6px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12); }
+  .fs-select, .fs-input {
+    width: 100%;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 0 11px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .fs-select:focus, .fs-input:focus { border-color: var(--accent); }
+  .fs-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .fs-divider { height: 1px; background: var(--border); }
+  .fs-hint {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+
+  /* 핀 메모 리스트 */
+  .fs-memo-list { display: flex; flex-direction: column; gap: 7px; }
+  .fs-memo-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 24px 10px;
+  }
+  .fs-memo-item {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    background: var(--surface);
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .fs-memo-item.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .fs-memo-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .fs-memo-item input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* 모달 */
+  .fs-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  .fs-modal-backdrop.show { display: flex; }
+  @media (horizontal-viewport-segments: 2) {
+    .fs-modal-backdrop {
+      justify-content: flex-start;
+      padding-left: calc(env(viewport-segment-left 0 0) + 18px);
+    }
+  }
+  .fs-modal {
+    background: var(--panel-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 88dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--shadow);
+  }
+  .fs-modal h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .fs-modal p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .fs-modal textarea {
+    width: 100%;
+    height: 112px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    resize: vertical;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .fs-modal-actions { display: flex; gap: 7px; justify-content: flex-end; flex-wrap: wrap; }
+  .fs-quick-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .fs-chip {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .fs-chip:active { background: var(--accent-soft); border-color: var(--accent); }
+
+  /* 토스트 */
+  .fs-toast {
+    position: fixed;
+    top: calc(56px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid var(--teal);
+    color: #fff;
+    padding: 8px 15px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: var(--shadow);
+    max-width: calc(100vw - 32px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fs-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .fs-toast.err { border-color: var(--danger); background: #7f1d1d; }
+
+  .fs-hidden-input { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 풀스크린 4계층 캔버스 -->
+  <div class="fs-canvas-wrap" id="fs-canvas-wrap">
+    <canvas id="fs-layer-bg"></canvas>
+    <canvas id="fs-layer-grid"></canvas>
+    <canvas id="fs-layer-draw"></canvas>
+    <canvas id="fs-layer-ui"></canvas>
+  </div>
+
+  <!-- 최소 상단 코너 바 -->
+  <div class="fs-top-rail">
+    <button type="button" class="fs-brand-chip" id="fs-brand-btn" aria-label="시트 및 파일 서랍 열기">
+      <span class="fs-brand-mark">FS</span>
+      <span class="fs-brand-text" id="fs-site-label">현장 A-101</span>
+      <span class="fs-sheet-tag" id="fs-sheet-badge">시트 1</span>
+    </button>
+
+    <div class="fs-top-actions">
+      <button type="button" class="fs-ico-btn" id="fs-undo-btn" title="실행 취소" aria-label="실행 취소">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      </button>
+      <button type="button" class="fs-ico-btn" id="fs-redo-btn" title="다시 실행" aria-label="다시 실행">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+      </button>
+      <button type="button" class="fs-ico-btn" id="fs-fit-btn" title="화면 맞춤" aria-label="화면 맞춤">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      </button>
+      <button type="button" class="fs-ico-btn accent" id="fs-menu-btn" title="시트 · 저장 · 공유" aria-label="메뉴 열기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 우측/좌측 가장자리 스와이프 손잡이 탭 (밀어서 메모/시트 서랍 열기) -->
+  <button type="button" class="fs-edge-tab" id="fs-edge-tab" aria-label="밀어서 메모 서랍 열기">
+    <span class="fs-edge-grip"></span>
+    <span class="fs-edge-count" id="fs-edge-memo-count">0</span>
+  </button>
+
+  <!-- 좌하단 배율/축척 미니 상태 -->
+  <div class="fs-meta-corner">
+    <div class="fs-mini-stat" id="fs-zoom-badge">100%</div>
+    <div class="fs-mini-stat" id="fs-scale-badge" style="display:none;">축척</div>
+  </div>
+
+  <!-- 우하단 미니 줌 컨트롤 -->
+  <div class="fs-zoom-corner">
+    <button type="button" class="fs-ico-btn" id="fs-zoom-in" title="확대" aria-label="확대">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" class="fs-ico-btn" id="fs-zoom-out" title="축소" aria-label="축소">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <!-- 하단 통합 스택: 컨텍스트 스트립(정밀/지우개/선택/다각형) + 미니 독 -->
+  <div class="fs-bottom-stack">
+    <div class="fs-context-strip" id="fs-context-strip"></div>
+
+    <div class="fs-dock-wrap" id="fs-dock-swipe">
+      <div class="fs-dock-handle" aria-hidden="true"></div>
+      <div class="fs-dock-row">
+        <button type="button" class="fs-dock-btn active" id="fs-btn-tools">
+          <span id="fs-dock-tool-icon" style="display:inline-flex;"></span>
+          <span id="fs-dock-tool-label">자유펜</span>
+        </button>
+        <button type="button" class="fs-dock-btn" id="fs-btn-style">
+          <span class="fs-color-dot-mini" id="fs-dock-color" style="background:#ef4444"></span>
+          <span>옵션</span>
+        </button>
+        <button type="button" class="fs-dock-btn" id="fs-btn-memos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z"/></svg>
+          <span>메모</span>
+          <span class="fs-pill-count" id="fs-dock-memo-count">0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공통 백드롭 -->
+  <div class="fs-backdrop" id="fs-backdrop"></div>
+
+  <!-- 1) 도구 & 기호 스탬프 바텀 시트 -->
+  <section class="fs-drawer bottom" id="fs-drawer-tools" aria-label="도구 및 기호 스탬프">
+    <div class="fs-sheet-grip"></div>
+    <div class="fs-drawer-header" data-swipe-close="bottom">
+      <h2 class="fs-drawer-title">도구 · 현장 기호</h2>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="fs-btn sm teal active" id="fs-auto-close-btn">자동 닫기</button>
+        <button type="button" class="fs-btn sm" data-close-drawer>닫기</button>
+      </div>
+    </div>
+    <div class="fs-drawer-body">
+      <div class="fs-sec-label">그리기 · 실측</div>
+      <div class="fs-tool-grid" id="fs-tool-grid"></div>
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">현장 기호 스탬프 (탭해서 배치)</div>
+      <div class="fs-stamp-grid" id="fs-stamp-grid"></div>
+    </div>
+  </section>
+
+  <!-- 2) 옵션 (스타일 / 스냅 / 정밀포인터 / 지우개 / 면적·각도 / 축척) 바텀 시트 -->
+  <section class="fs-drawer bottom" id="fs-drawer-style" aria-label="스타일 및 실측 옵션">
+    <div class="fs-sheet-grip"></div>
+    <div class="fs-drawer-header" data-swipe-close="bottom">
+      <h2 class="fs-drawer-title">옵션 · 실측 설정</h2>
+      <button type="button" class="fs-btn sm" data-close-drawer>닫기</button>
+    </div>
+    <div class="fs-drawer-body">
+      <div>
+        <div class="fs-sec-label" style="margin-bottom:8px;">색상</div>
+        <div class="fs-colors-row" id="fs-colors"></div>
+      </div>
+      <div class="fs-grid-2">
+        <div>
+          <div class="fs-sec-label" style="margin-bottom:5px;">선 두께</div>
+          <select id="fs-width-select" class="fs-select" aria-label="선 두께">
+            <option value="2">2px (가는선)</option>
+            <option value="4" selected>4px (표준)</option>
+            <option value="8">8px (굵은선)</option>
+            <option value="14">14px (마커)</option>
+          </select>
+        </div>
+        <div>
+          <div class="fs-sec-label" style="margin-bottom:5px;">격자 간격</div>
+          <select id="fs-grid-size" class="fs-select" aria-label="격자 간격">
+            <option value="20">20px (세밀)</option>
+            <option value="40" selected>40px (표준)</option>
+            <option value="80">80px (넓음)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div>
+        <div class="fs-toggle-row" style="margin-bottom:6px;">
+          <span class="fs-sec-label">문자 크기 (치수·핀·메모·면적)</span>
+          <span class="fs-range-val" id="fs-font-scale-val">1.0x</span>
+        </div>
+        <input type="range" class="fs-range" id="fs-font-scale" min="0.7" max="2.4" step="0.1" value="1.0" style="width:100%;margin-bottom:7px;" aria-label="문자 크기 배율">
+        <div class="fs-grid-5" id="fs-font-presets">
+          <button type="button" class="fs-btn xs" data-font-scale="0.8">작게</button>
+          <button type="button" class="fs-btn xs active" data-font-scale="1.0">보통</button>
+          <button type="button" class="fs-btn xs" data-font-scale="1.3">크게</button>
+          <button type="button" class="fs-btn xs" data-font-scale="1.7">아주 크게</button>
+          <button type="button" class="fs-btn xs" data-font-scale="2.2">특대</button>
+        </div>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-grid-3">
+        <button type="button" class="fs-btn sm active" id="fs-grid-btn">격자 ON</button>
+        <button type="button" class="fs-btn sm teal active" id="fs-snap-btn">스냅 ON</button>
+        <button type="button" class="fs-btn sm teal active" id="fs-ortho-btn">직각 ON</button>
+      </div>
+      <div>
+        <div class="fs-sec-label" style="margin-bottom:5px;">객체 스냅 (OSNAP)</div>
+        <div class="fs-grid-4" id="fs-osnap-chips">
+          <button type="button" class="fs-btn xs osnap-end active" id="fs-osnap-end">□ 끝점</button>
+          <button type="button" class="fs-btn xs osnap-mid active" id="fs-osnap-mid">△ 중간·중심</button>
+          <button type="button" class="fs-btn xs osnap-near active" id="fs-osnap-near">◇ 선 위</button>
+          <button type="button" class="fs-btn xs osnap-grid active" id="fs-osnap-grid">⊞ 격자</button>
+        </div>
+      </div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm active" id="fs-offset-btn">오프셋 -42px</button>
+        <button type="button" class="fs-btn sm active" id="fs-loupe-btn">돋보기 루페</button>
+      </div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm teal" id="fs-precision-btn">정밀 포인터</button>
+        <button type="button" class="fs-btn sm active" id="fs-pin-memo-toggle">도면 메모</button>
+      </div>
+      <div>
+        <div class="fs-sec-label" style="margin-bottom:5px;">표시 항목 (개별 ON/OFF)</div>
+        <div class="fs-grid-3">
+          <button type="button" class="fs-btn xs teal active" id="fs-dim-label-toggle">치수 ON</button>
+          <button type="button" class="fs-btn xs teal active" id="fs-angle-toggle">각도 ON</button>
+          <button type="button" class="fs-btn xs teal active" id="fs-area-toggle">면적 ON</button>
+        </div>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">지우개 설정</div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm danger active" id="fs-eraser-mode-brush">부분 지우개</button>
+        <button type="button" class="fs-btn sm" id="fs-eraser-mode-obj">객체 지우개</button>
+      </div>
+      <div class="fs-toggle-row">
+        <span>지우개 크기</span>
+        <div style="display:flex;align-items:center;gap:8px;flex:1;max-width:230px;">
+          <input type="range" class="fs-range danger-accent" id="fs-eraser-size" min="12" max="96" step="2" value="32" style="width:100%;" aria-label="지우개 크기">
+          <span class="fs-range-val" id="fs-eraser-size-val">32px</span>
+        </div>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">축척 (기준 길이 캘리브레이션)</div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm" id="fs-cal-info-btn">현재: 미설정</button>
+        <button type="button" class="fs-btn sm danger" id="fs-cal-reset-btn">축척 초기화</button>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm" id="fs-theme-btn">라이트 모드</button>
+        <button type="button" class="fs-btn sm" id="fs-hand-btn">왼손 배치</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) 사이드 서랍: 핀 메모 / 시트·파일·삼성노트 탭 -->
+  <aside class="fs-drawer side" id="fs-drawer-side" aria-label="메모 및 시트 관리">
+    <div class="fs-sheet-grip"></div>
+    <div class="fs-drawer-header" data-swipe-close="side">
+      <h2 class="fs-drawer-title" id="fs-side-title">핀 메모</h2>
+      <button type="button" class="fs-btn sm" data-close-drawer>닫기</button>
+    </div>
+    <div class="fs-drawer-tabs">
+      <button type="button" class="fs-drawer-tab active" data-side-tab="memos">핀 메모</button>
+      <button type="button" class="fs-drawer-tab" data-side-tab="sheets">시트 · 저장</button>
+    </div>
+
+    <!-- 탭 A: 핀 메모 -->
+    <div class="fs-drawer-body" id="fs-tab-memos">
+      <div class="fs-toggle-row">
+        <span class="fs-sec-label">현재 시트 메모 <span id="fs-memo-count">0</span></span>
+        <button type="button" class="fs-btn xs danger" id="fs-clear-btn">현재 시트 초기화</button>
+      </div>
+      <div class="fs-memo-list" id="fs-memo-list"></div>
+    </div>
+
+    <!-- 탭 B: 시트 관리 · 파일 · 삼성 노트 -->
+    <div class="fs-drawer-body" id="fs-tab-sheets" style="display:none;">
+      <div>
+        <div class="fs-sec-label" style="margin-bottom:5px;">현장명</div>
+        <input type="text" id="fs-site-input" class="fs-input" value="현장 A-101" placeholder="현장명 입력">
+      </div>
+
+      <div class="fs-toggle-row">
+        <span class="fs-sec-label">도면 시트 목록</span>
+        <button type="button" class="fs-btn xs primary" id="fs-sheet-add-btn">+ 시트 추가</button>
+      </div>
+      <div class="fs-sheet-list" id="fs-sheet-list"></div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">배경 사진</div>
+      <div class="fs-grid-2">
+        <label class="fs-btn sm">
+          <span>카메라 촬영</span>
+          <input type="file" id="fs-cam-input" class="fs-hidden-input" accept="image/*" capture="environment">
+        </label>
+        <label class="fs-btn sm">
+          <span>사진 불러오기</span>
+          <input type="file" id="fs-file-input" class="fs-hidden-input" accept="image/*">
+        </label>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">삼성 노트 연동</div>
+      <button type="button" class="fs-btn primary full" id="fs-share-notes-btn">공유하기 (삼성 노트 선택)</button>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn sm" id="fs-copy-img-btn">이미지 복사</button>
+        <button type="button" class="fs-btn sm" id="fs-copy-memo-btn">메모 복사</button>
+      </div>
+
+      <div class="fs-divider"></div>
+      <div class="fs-sec-label">저장 (PNG 현재 시트 / HTML 전체 시트)</div>
+      <div class="fs-grid-2">
+        <button type="button" class="fs-btn primary sm" id="fs-export-btn">PNG 저장</button>
+        <button type="button" class="fs-btn sm" id="fs-export-html-btn">HTML 저장</button>
+      </div>
+
+      <div class="fs-hint">
+        Netlify 등 HTTPS 배포 환경에서는 브라우저 메뉴 → <strong>앱 설치 / 홈 화면에 추가</strong>로 오프라인 PWA 설치가 가능해.
+      </div>
+    </div>
+  </aside>
+
+  <!-- 치수 입력/수정 & 축척 캘리브레이션 모달 -->
+  <div class="fs-modal-backdrop" id="fs-dim-modal" role="dialog" aria-modal="true" aria-labelledby="fs-dim-title">
+    <div class="fs-modal">
+      <h3 id="fs-dim-title">치수 입력</h3>
+      <p id="fs-dim-desc" style="display:none;"></p>
+      <input type="text" id="fs-dim-input" class="fs-input" placeholder="예: 2,400mm 또는 2.4m">
+      <div class="fs-quick-chips" id="fs-dim-chips">
+        <button type="button" class="fs-chip" data-append="mm">+mm</button>
+        <button type="button" class="fs-chip" data-append="cm">+cm</button>
+        <button type="button" class="fs-chip" data-append="m">+m</button>
+        <button type="button" class="fs-chip" data-set="900mm">900</button>
+        <button type="button" class="fs-chip" data-set="1,200mm">1,200</button>
+        <button type="button" class="fs-chip" data-set="2,400mm">2,400</button>
+      </div>
+      <div class="fs-modal-actions">
+        <button type="button" class="fs-btn danger" id="fs-dim-delete" style="display:none;">삭제</button>
+        <button type="button" class="fs-btn" id="fs-dim-cancel">취소</button>
+        <button type="button" class="fs-btn primary" id="fs-dim-ok">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시트 이름 입력 모달 -->
+  <div class="fs-modal-backdrop" id="fs-sheet-modal" role="dialog" aria-modal="true" aria-labelledby="fs-sheet-modal-title">
+    <div class="fs-modal">
+      <h3 id="fs-sheet-modal-title">시트 이름 변경</h3>
+      <input type="text" id="fs-sheet-name-input" class="fs-input" placeholder="예: 거실, 주방, 안방 욕실">
+      <div class="fs-quick-chips" id="fs-sheet-presets">
+        <button type="button" class="fs-chip" data-name="거실">거실</button>
+        <button type="button" class="fs-chip" data-name="주방">주방</button>
+        <button type="button" class="fs-chip" data-name="안방">안방</button>
+        <button type="button" class="fs-chip" data-name="욕실">욕실</button>
+        <button type="button" class="fs-chip" data-name="베란다">베란다</button>
+      </div>
+      <div class="fs-modal-actions">
+        <button type="button" class="fs-btn" id="fs-sheet-cancel">취소</button>
+        <button type="button" class="fs-btn primary" id="fs-sheet-ok">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 초기화 확인 모달 -->
+  <div class="fs-modal-backdrop" id="fs-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="fs-confirm-title">
+    <div class="fs-modal">
+      <h3 id="fs-confirm-title">현재 시트를 초기화할까?</h3>
+      <p id="fs-confirm-desc">현재 시트의 스케치, 치수선, 기호, 핀 메모, 배경 사진이 모두 지워져. 다른 시트는 유지돼.</p>
+      <div class="fs-modal-actions">
+        <button type="button" class="fs-btn" id="fs-confirm-cancel">취소</button>
+        <button type="button" class="fs-btn danger" id="fs-confirm-ok">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 저장 결과 모달 -->
+  <div class="fs-modal-backdrop" id="fs-save-modal" role="dialog" aria-modal="true" aria-labelledby="fs-save-title">
+    <div class="fs-modal">
+      <h3 id="fs-save-title">파일 저장</h3>
+      <p id="fs-save-desc">자동 다운로드가 안 되면 아래 버튼을 이용해 줘.</p>
+      <div class="fs-preview-box" id="fs-save-preview-box"><img id="fs-save-preview" alt="저장 미리보기"></div>
+      <textarea id="fs-save-code" readonly style="display:none;"></textarea>
+      <div class="fs-modal-actions">
+        <button type="button" class="fs-btn" id="fs-save-copy" style="display:none;">코드 복사</button>
+        <a class="fs-btn primary" id="fs-save-link" download="sketch.html">직접 다운로드</a>
+        <button type="button" class="fs-btn" id="fs-save-close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fs-toast" id="fs-toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const SCHEMA_VERSION = 4;
+  const STORAGE_KEY = "fieldsketch_fold7_autosave_v4";
+  const LEGACY_KEYS = ["fieldsketch_fold7_autosave_v3", "fieldsketch_fold7_autosave_v2"];
+  const MAX_HISTORY = 50;
+  const MAX_IMG_SIDE = 1920;
+  const PYEONG_DIV = 3.305785;
+
+  // 정식 PWA 서비스워커 등록 및 새 버전 자동 감지/안전 업데이트
+  (function registerServiceWorker() {
+    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        if (window.FieldSketch && typeof window.FieldSketch.saveToLocal === "function") {
+          window.FieldSketch.saveToLocal();
+        }
+      } catch (_) {}
+      setTimeout(() => location.reload(), 600);
+    });
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).then(reg => {
+        const notifyAndActivate = worker => {
+          if (!worker) return;
+          try {
+            if (window.FieldSketch && typeof window.FieldSketch.showToast === "function") {
+              window.FieldSketch.showToast("새 버전 감지 — 작업 저장 후 자동 업데이트 중...");
+            }
+          } catch (_) {}
+          try {
+            if (window.FieldSketch && typeof window.FieldSketch.saveToLocal === "function") {
+              window.FieldSketch.saveToLocal();
+            }
+          } catch (_) {}
+          worker.postMessage({ type: "SKIP_WAITING" });
+        };
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          notifyAndActivate(reg.waiting);
+        }
+        reg.addEventListener("updatefound", () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener("statechange", () => {
+            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              notifyAndActivate(newWorker);
+            }
+          });
+        });
+      }).catch(err => console.warn("SW register skipped:", err));
+    });
+  })();
+
+  function uid(prefix = "o") {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function escapeAttr(str) {
+    return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function parseLengthToMm(raw) {
+    const clean = String(raw || "").replace(/,/g, "").trim().toLowerCase();
+    const m = clean.match(/^([0-9]+(?:\.[0-9]+)?)\s*(mm|cm|m)?$/);
+    if (!m) return null;
+    const val = parseFloat(m[1]);
+    if (!Number.isFinite(val) || val <= 0) return null;
+    const unit = m[2] || "mm";
+    if (unit === "m") return val * 1000;
+    if (unit === "cm") return val * 10;
+    return val;
+  }
+
+  function formatMm(mm) {
+    if (!Number.isFinite(mm) || mm <= 0) return "";
+    if (mm >= 1000 && mm % 100 === 0) return `${(mm / 1000).toFixed(1)}m`;
+    return `${Math.round(mm).toLocaleString("ko-KR")}mm`;
+  }
+
+  function polygonAreaPx(pts) {
+    if (!Array.isArray(pts) || pts.length < 3) return 0;
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      sum += a.x * b.y - b.x * a.y;
+    }
+    return Math.abs(sum) / 2;
+  }
+
+  function getToolIconSvg(id) {
+    const icons = {
+      select: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l6.5 16 2.5-6.5L20.5 11z"/></svg>',
+      pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+      line: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5L17.5 6.5"/></svg>',
+      curve: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 18Q12 3 20 18"/></svg>',
+      rect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1.2"/></svg>',
+      circle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/></svg>',
+      fillRect: '<svg viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.28" stroke="currentColor"><rect x="4" y="6" width="16" height="12" rx="1.2"/></svg>',
+      fillPoly: '<svg viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-linejoin="round"><polygon points="12 3 21 9 18 20 6 20 3 9"/></svg>',
+      dim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3M4 6v12M20 6v12"/></svg>',
+      pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="7" r="4.5"/><path d="M12.5 10.5L5 18M5 13.5V18h4.5"/></svg>',
+      eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a1.5 1.5 0 0 1 0-2.1L13 3.9a1.5 1.5 0 0 1 2.1 0l6 6a1.5 1.5 0 0 1 0 2.1L14 19"/></svg>',
+      door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M5 19V5M5 19h14"/><path d="M5 5a14 14 0 0 1 14 14"/></svg>',
+      slideDoor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M3 10h11M10 14h11M3 6v12M21 6v12"/></svg>',
+      window: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="8" width="18" height="8" rx="1"/><path d="M3 12h18M9 8v8M15 8v8"/></svg>',
+      outlet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9.5 9.5v5M14.5 9.5v5"/></svg>',
+      drain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M4 4l4 4M20 4l-4 4M4 20l4-4M20 20l-4-4"/></svg>',
+      wall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="7" width="18" height="10"/><path d="M5 17L15 7M11 17L21 7M3 13L9 7"/></svg>'
+    };
+    return icons[id] || "";
+  }
+
+  function createEmptySheet(name = "시트 1") {
+    return {
+      id: uid("sh"),
+      name,
+      canvasWidth: 1600,
+      canvasHeight: 1200,
+      bgDataUrl: null,
+      pxPerMm: null, // 축척 (1mm당 px)
+      objects: [],
+      memos: []
+    };
+  }
+
+  class FieldSketchApp {
+    constructor(container) {
+      this.container = typeof container === "string" ? document.querySelector(container) : container;
+      this.colors = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#0f172a", "#ffffff"];
+      this.tools = [
+        { id: "pen", label: "자유펜" },
+        { id: "select", label: "선택" },
+        { id: "line", label: "직선" },
+        { id: "curve", label: "곡선" },
+        { id: "rect", label: "사각형" },
+        { id: "circle", label: "원" },
+        { id: "fillRect", label: "반투명사각" },
+        { id: "fillPoly", label: "반투명다각" },
+        { id: "dim", label: "치수선" },
+        { id: "pin", label: "지시선핀" },
+        { id: "eraser", label: "지우개" }
+      ];
+      this.stamps = [
+        { id: "door", label: "문(여닫이)" },
+        { id: "slideDoor", label: "미서기문" },
+        { id: "window", label: "창문" },
+        { id: "outlet", label: "콘센트" },
+        { id: "drain", label: "배수구" },
+        { id: "wall", label: "단열/벽체" }
+      ];
+
+      const firstSheet = createEmptySheet("시트 1");
+      this.state = {
+        schemaVersion: SCHEMA_VERSION,
+        siteName: "현장 A-101",
+        sheets: [firstSheet],
+        activeSheetId: firstSheet.id,
+        tool: "pen",
+        activeStamp: "door",
+        color: "#ef4444",
+        lineWidth: 4,
+        fontScale: 1.0,
+        eraserMode: "brush",
+        eraserSize: 32,
+        gridOn: true,
+        gridSize: 40,
+        snapOn: true,
+        snapEnd: true,
+        snapMid: true,
+        snapNear: true,
+        snapGrid: true,
+        orthoOn: true,
+        offsetOn: true,
+        loupeOn: true,
+        precisionMode: false,
+        showPinMemo: true,
+        showDimLabel: true,
+        showAngle: true,
+        showArea: true,
+        autoCloseToolDrawer: true,
+        theme: "dark",
+        hand: "right",
+        viewport: { x: 0, y: 0, scale: 1 },
+        isDrawing: false,
+        currentObj: null,
+        polyPoints: [],
+        selectedId: null,
+        draggingObj: null,
+        pointers: new Map(),
+        pinchDist: 0,
+        pinchMid: null,
+        crosshair: null,
+        cursor: null,
+        trackpad: null,
+        eraserCursor: null,
+        eraserSession: null,
+        snapIndicator: null,
+        pendingDim: null,
+        editingDimId: null,
+        calibratingObjId: null,
+        renamingSheetId: null,
+        activeDrawer: null,
+        activeSideTab: "memos"
+      };
+
+      // 시트별 메모리 캐시 (Image 객체 & Undo/Redo 스택)
+      this.bgCache = new Map();
+      this.historyMap = new Map();
+      this.saveTimer = null;
+      this.toastTimer = null;
+      this.viewW = 400;
+      this.viewH = 600;
+      this.dpr = 1;
+
+      this.initControls();
+      this.bindEvents();
+      this.bindSwipeGestures();
+      this.restoreInitialState();
+      this.applyUiPrefs();
+      this.scheduleInitialRender();
+    }
+
+    /* ==================== 현재 시트 접근 헬퍼 ==================== */
+    get sheet() {
+      let s = this.state.sheets.find(sh => sh.id === this.state.activeSheetId);
+      if (!s) {
+        s = this.state.sheets[0] || createEmptySheet("시트 1");
+        if (this.state.sheets.length === 0) this.state.sheets.push(s);
+        this.state.activeSheetId = s.id;
+      }
+      return s;
+    }
+
+    getHist(sheetId = this.sheet.id) {
+      if (!this.historyMap.has(sheetId)) {
+        this.historyMap.set(sheetId, { undo: [], redo: [] });
+      }
+      return this.historyMap.get(sheetId);
+    }
+
+    getActiveBgImage() {
+      const sh = this.sheet;
+      if (!sh.bgDataUrl) return null;
+      return this.bgCache.get(sh.id) || null;
+    }
+
+    ensureBgLoaded(sh, onReady) {
+      if (!sh.bgDataUrl) return;
+      if (this.bgCache.has(sh.id)) {
+        if (onReady) onReady();
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        this.bgCache.set(sh.id, img);
+        if (sh.id === this.sheet.id) {
+          this.fitViewport();
+          this.renderAll();
+        }
+        if (onReady) onReady();
+      };
+      img.src = sh.bgDataUrl;
+    }
+
+    /* ==================== 서랍 / 탭 관리 ==================== */
+    openDrawer(name, sideTab) {
+      this.closeAllDrawers();
+      if (name === "memos" || name === "sheets") {
+        this.state.activeSideTab = sideTab || name;
+        this.syncSideTabs();
+        document.getElementById("fs-drawer-side").classList.add("open");
+        this.state.activeDrawer = "side";
+        if (this.state.activeSideTab === "memos") document.getElementById("fs-btn-memos").classList.add("open");
+      } else {
+        const el = document.getElementById(`fs-drawer-${name}`);
+        if (!el) return;
+        el.classList.add("open");
+        this.state.activeDrawer = name;
+        if (name === "style") document.getElementById("fs-btn-style").classList.add("open");
+        if (name === "tools") document.getElementById("fs-btn-tools").classList.add("open");
+      }
+      document.getElementById("fs-backdrop").classList.add("show");
+    }
+
+    toggleDrawer(name) {
+      if ((name === "memos" || name === "sheets") && this.state.activeDrawer === "side" && this.state.activeSideTab === name) {
+        this.closeAllDrawers();
+      } else if (this.state.activeDrawer === name) {
+        this.closeAllDrawers();
+      } else {
+        this.openDrawer(name);
+      }
+    }
+
+    closeAllDrawers() {
+      document.querySelectorAll(".fs-drawer.open").forEach(d => d.classList.remove("open"));
+      document.getElementById("fs-backdrop").classList.remove("show");
+      document.getElementById("fs-btn-tools").classList.remove("open");
+      document.getElementById("fs-btn-style").classList.remove("open");
+      document.getElementById("fs-btn-memos").classList.remove("open");
+      this.state.activeDrawer = null;
+    }
+
+    syncSideTabs() {
+      const tab = this.state.activeSideTab;
+      document.querySelectorAll(".fs-drawer-tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.sideTab === tab);
+      });
+      document.getElementById("fs-tab-memos").style.display = tab === "memos" ? "flex" : "none";
+      document.getElementById("fs-tab-sheets").style.display = tab === "sheets" ? "flex" : "none";
+      document.getElementById("fs-side-title").textContent = tab === "memos" ? "핀 메모" : "시트 · 파일 · 공유";
+    }
+
+    /* ==================== 스와이프 제스처 ==================== */
+    bindSwipeGestures() {
+      // 하단 독 위로 밀어 도구 시트 열기
+      const dock = document.getElementById("fs-dock-swipe");
+      let dockStartY = null;
+      dock.addEventListener("pointerdown", e => { dockStartY = e.clientY; });
+      dock.addEventListener("pointerup", e => {
+        if (dockStartY != null && dockStartY - e.clientY > 36) {
+          this.openDrawer("tools");
+        }
+        dockStartY = null;
+      });
+
+      // 가장자리 손잡이 탭: 클릭 또는 안쪽 스와이프 → 사이드 서랍 열기
+      const edgeTab = document.getElementById("fs-edge-tab");
+      let edgeStartX = null;
+      edgeTab.addEventListener("pointerdown", e => { edgeStartX = e.clientX; });
+      edgeTab.addEventListener("pointerup", e => {
+        const dx = edgeStartX != null ? e.clientX - edgeStartX : 0;
+        const isLeftHand = this.state.hand === "left";
+        const swipedIn = isLeftHand ? dx > 24 : dx < -24;
+        if (swipedIn || Math.abs(dx) < 12) {
+          this.openDrawer("memos");
+        }
+        edgeStartX = null;
+      });
+
+      // 열린 서랍 헤더를 반대 방향으로 밀어 닫기
+      document.querySelectorAll("[data-swipe-close]").forEach(hdr => {
+        let sx = null, sy = null;
+        hdr.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; });
+        hdr.addEventListener("pointerup", e => {
+          if (sx == null || sy == null) return;
+          const mode = hdr.dataset.swipeClose;
+          const dx = e.clientX - sx;
+          const dy = e.clientY - sy;
+          if (mode === "bottom" && dy > 42) this.closeAllDrawers();
+          if (mode === "side") {
+            const isMobile = window.innerWidth < 700;
+            if (isMobile && dy > 42) this.closeAllDrawers();
+            else if (!isMobile && ((this.state.hand === "right" && dx > 42) || (this.state.hand === "left" && dx < -42))) {
+              this.closeAllDrawers();
+            }
+          }
+          sx = null; sy = null;
+        });
+      });
+    }
+
+    /* ==================== 상태 복원 / 마이그레이션 (v2/v3 -> v4) ==================== */
+    restoreInitialState() {
+      const savedTag = document.getElementById("fs-saved-state");
+      if (savedTag && savedTag.textContent.trim()) {
+        try {
+          const embedded = JSON.parse(savedTag.textContent);
+          const hasSheets = Array.isArray(embedded.sheets) && embedded.sheets.some(s => (s.objects && s.objects.length) || (s.memos && s.memos.length) || s.bgDataUrl);
+          const hasLegacy = (Array.isArray(embedded.objects) && embedded.objects.length) || (Array.isArray(embedded.memos) && embedded.memos.length) || Boolean(embedded.bgDataUrl);
+          if (hasSheets || hasLegacy) {
+            this.applyLoadedPayload(embedded);
+            return;
+          }
+        } catch (err) {
+          console.error("Embedded parse failed:", err);
+        }
+      }
+
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          for (const k of LEGACY_KEYS) {
+            raw = localStorage.getItem(k);
+            if (raw) break;
+          }
+        }
+        if (raw) {
+          this.applyLoadedPayload(JSON.parse(raw));
+          this.showToast("이전 작업을 불러왔어");
+        }
+      } catch (err) {
+        console.warn("localStorage restore failed:", err);
+      }
+    }
+
+    applyLoadedPayload(data) {
+      if (!data || typeof data !== "object") return;
+      if (typeof data.siteName === "string") this.state.siteName = data.siteName;
+
+      // 공통 설정 복원
+      const boolKeys = ["gridOn", "snapOn", "snapEnd", "snapMid", "snapNear", "snapGrid", "orthoOn", "offsetOn", "loupeOn", "precisionMode", "showPinMemo", "showDimLabel", "showAngle", "showArea", "autoCloseToolDrawer"];
+      boolKeys.forEach(k => { if (typeof data[k] === "boolean") this.state[k] = data[k]; });
+      if (typeof data.showMetrics === "boolean") {
+        if (typeof data.showAngle !== "boolean") this.state.showAngle = data.showMetrics;
+        if (typeof data.showArea !== "boolean") this.state.showArea = data.showMetrics;
+      }
+      if (Number.isFinite(Number(data.gridSize))) this.state.gridSize = Number(data.gridSize);
+      if (Number.isFinite(Number(data.fontScale))) this.state.fontScale = clamp(Math.round(Number(data.fontScale) * 10) / 10, 0.7, 2.4);
+      if (data.eraserMode === "brush" || data.eraserMode === "object") this.state.eraserMode = data.eraserMode;
+      if (Number.isFinite(Number(data.eraserSize))) this.state.eraserSize = clamp(Number(data.eraserSize), 12, 96);
+      if (data.theme === "light" || data.theme === "dark") this.state.theme = data.theme;
+      if (data.hand === "left" || data.hand === "right") this.state.hand = data.hand;
+
+      // v4 다중 시트 또는 v1/v2/v3 단일 시트 마이그레이션
+      if (Array.isArray(data.sheets) && data.sheets.length > 0) {
+        this.state.sheets = data.sheets.map((sh, i) => ({
+          id: sh.id || uid("sh"),
+          name: typeof sh.name === "string" && sh.name.trim() ? sh.name : `시트 ${i + 1}`,
+          canvasWidth: Number.isFinite(sh.canvasWidth) && sh.canvasWidth > 100 ? sh.canvasWidth : 1600,
+          canvasHeight: Number.isFinite(sh.canvasHeight) && sh.canvasHeight > 100 ? sh.canvasHeight : 1200,
+          bgDataUrl: typeof sh.bgDataUrl === "string" && sh.bgDataUrl.startsWith("data:image/") ? sh.bgDataUrl : null,
+          pxPerMm: Number.isFinite(Number(sh.pxPerMm)) && Number(sh.pxPerMm) > 0 ? Number(sh.pxPerMm) : null,
+          objects: Array.isArray(sh.objects) ? sh.objects.map(o => Object.assign({ id: uid() }, o)) : [],
+          memos: Array.isArray(sh.memos) ? sh.memos.map(m => ({ num: Number(m.num), text: String(m.text || "") })) : []
+        }));
+        this.state.activeSheetId = this.state.sheets.some(s => s.id === data.activeSheetId)
+          ? data.activeSheetId
+          : this.state.sheets[0].id;
+      } else {
+        const migrated = {
+          id: uid("sh"),
+          name: "시트 1",
+          canvasWidth: Number.isFinite(data.canvasWidth) && data.canvasWidth > 100 ? data.canvasWidth : 1600,
+          canvasHeight: Number.isFinite(data.canvasHeight) && data.canvasHeight > 100 ? data.canvasHeight : 1200,
+          bgDataUrl: typeof data.bgDataUrl === "string" && data.bgDataUrl.startsWith("data:image/") ? data.bgDataUrl : null,
+          pxPerMm: null,
+          objects: Array.isArray(data.objects) ? data.objects.map(o => Object.assign({ id: uid() }, o)) : [],
+          memos: Array.isArray(data.memos) ? data.memos.map(m => ({ num: Number(m.num), text: String(m.text || "") })) : []
+        };
+        this.state.sheets = [migrated];
+        this.state.activeSheetId = migrated.id;
+      }
+
+      this.ensureBgLoaded(this.sheet);
+      this.renderSheetList();
+      this.renderMemoPanel();
+      this.updateUndoRedoButtons();
+    }
+
+    buildPayload(includeBg = true) {
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        siteName: this.state.siteName,
+        activeSheetId: this.state.activeSheetId,
+        sheets: this.state.sheets.map(sh => ({
+          id: sh.id,
+          name: sh.name,
+          canvasWidth: sh.canvasWidth,
+          canvasHeight: sh.canvasHeight,
+          bgDataUrl: includeBg ? sh.bgDataUrl : null,
+          pxPerMm: sh.pxPerMm,
+          objects: sh.objects,
+          memos: sh.memos
+        })),
+        gridOn: this.state.gridOn,
+        gridSize: this.state.gridSize,
+        fontScale: this.state.fontScale,
+        snapOn: this.state.snapOn,
+        snapEnd: this.state.snapEnd,
+        snapMid: this.state.snapMid,
+        snapNear: this.state.snapNear,
+        snapGrid: this.state.snapGrid,
+        orthoOn: this.state.orthoOn,
+        offsetOn: this.state.offsetOn,
+        loupeOn: this.state.loupeOn,
+        precisionMode: this.state.precisionMode,
+        showPinMemo: this.state.showPinMemo,
+        showDimLabel: this.state.showDimLabel,
+        showAngle: this.state.showAngle,
+        showArea: this.state.showArea,
+        autoCloseToolDrawer: this.state.autoCloseToolDrawer,
+        eraserMode: this.state.eraserMode,
+        eraserSize: this.state.eraserSize,
+        theme: this.state.theme,
+        hand: this.state.hand
+      };
+    }
+
+    scheduleAutoSave() {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.saveToLocal(), 350);
+    }
+
+    saveToLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.buildPayload(true)));
+      } catch (_) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.buildPayload(false)));
+          this.showToast("사진 용량이 커서 도면·시트 정보만 자동 저장했어", true);
+        } catch (__) {}
+      }
+    }
+
+    /* ==================== 컨트롤 초기화 ==================== */
+    initControls() {
+      this.wrap = document.getElementById("fs-canvas-wrap");
+      this.cBg = document.getElementById("fs-layer-bg");
+      this.cGrid = document.getElementById("fs-layer-grid");
+      this.cDraw = document.getElementById("fs-layer-draw");
+      this.cUi = document.getElementById("fs-layer-ui");
+
+      this.ctxBg = this.cBg.getContext("2d");
+      this.ctxGrid = this.cGrid.getContext("2d");
+      this.ctxDraw = this.cDraw.getContext("2d");
+      this.ctxUi = this.cUi.getContext("2d");
+
+      const toolGrid = document.getElementById("fs-tool-grid");
+      toolGrid.innerHTML = "";
+      this.tools.forEach(t => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fs-tool-card";
+        btn.dataset.tool = t.id;
+        btn.innerHTML = `${getToolIconSvg(t.id)}<span>${t.label}</span>`;
+        btn.addEventListener("click", () => {
+          this.selectTool(t.id);
+          if (this.state.autoCloseToolDrawer) this.closeAllDrawers();
+        });
+        toolGrid.appendChild(btn);
+      });
+
+      const stampGrid = document.getElementById("fs-stamp-grid");
+      stampGrid.innerHTML = "";
+      this.stamps.forEach(st => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fs-tool-card";
+        btn.dataset.stamp = st.id;
+        btn.innerHTML = `${getToolIconSvg(st.id)}<span>${st.label}</span>`;
+        btn.addEventListener("click", () => {
+          this.state.activeStamp = st.id;
+          this.selectTool("stamp");
+          if (this.state.autoCloseToolDrawer) this.closeAllDrawers();
+          this.showToast(`${st.label} 기호 — 도면을 탭해서 배치`);
+        });
+        stampGrid.appendChild(btn);
+      });
+
+      const colorBox = document.getElementById("fs-colors");
+      colorBox.innerHTML = "";
+      this.colors.forEach(c => {
+        const dot = document.createElement("div");
+        dot.className = "fs-color-dot";
+        dot.style.background = c;
+        dot.dataset.color = c;
+        if (c === "#0f172a") dot.style.border = "1.5px solid #64748b";
+        if (c === "#ffffff") dot.style.border = "1.5px solid #94a3b8";
+        dot.addEventListener("click", () => {
+          this.state.color = c;
+          this.applyUiPrefs();
+        });
+        colorBox.appendChild(dot);
+      });
+    }
+
+    applyUiPrefs() {
+      document.documentElement.setAttribute("data-theme", this.state.theme);
+      document.documentElement.setAttribute("data-hand", this.state.hand);
+      document.getElementById("fs-site-label").textContent = this.state.siteName.trim() || "현장미지정";
+      document.getElementById("fs-site-input").value = this.state.siteName;
+      document.getElementById("fs-sheet-badge").textContent = this.sheet.name;
+
+      // 현재 도구 / 스탬프 표시
+      let toolLabel = "자유펜", toolIcon = this.state.tool;
+      if (this.state.tool === "stamp") {
+        const st = this.stamps.find(x => x.id === this.state.activeStamp) || this.stamps[0];
+        toolLabel = st.label;
+        toolIcon = st.id;
+      } else {
+        const t = this.tools.find(x => x.id === this.state.tool) || this.tools[0];
+        toolLabel = t.label;
+      }
+      document.getElementById("fs-dock-tool-icon").innerHTML = getToolIconSvg(toolIcon);
+      document.getElementById("fs-dock-tool-label").textContent = toolLabel;
+      document.getElementById("fs-dock-color").style.background = this.state.color;
+
+      document.querySelectorAll("#fs-tool-grid .fs-tool-card").forEach(b => {
+        const isMatch = b.dataset.tool === this.state.tool;
+        b.classList.remove("active", "eraser-active");
+        if (isMatch) b.classList.add(this.state.tool === "eraser" ? "eraser-active" : "active");
+      });
+      document.querySelectorAll("#fs-stamp-grid .fs-tool-card").forEach(b => {
+        b.classList.toggle("active", this.state.tool === "stamp" && b.dataset.stamp === this.state.activeStamp);
+      });
+      document.querySelectorAll("#fs-colors .fs-color-dot").forEach(d => {
+        d.classList.toggle("active", (d.dataset.color || "").toLowerCase() === this.state.color.toLowerCase());
+      });
+
+      const toggleBtn = (id, on, onTxt, offTxt) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = on ? onTxt : offTxt;
+        el.classList.toggle("active", on);
+      };
+      toggleBtn("fs-grid-btn", this.state.gridOn, "격자 ON", "격자 OFF");
+      toggleBtn("fs-snap-btn", this.state.snapOn, "스냅 ON", "스냅 OFF");
+      const syncChip = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("active", Boolean(this.state.snapOn && on)); };
+      syncChip("fs-osnap-end", this.state.snapEnd);
+      syncChip("fs-osnap-mid", this.state.snapMid);
+      syncChip("fs-osnap-near", this.state.snapNear);
+      syncChip("fs-osnap-grid", this.state.snapGrid);
+      toggleBtn("fs-ortho-btn", this.state.orthoOn, "직각 ON", "직각 OFF");
+      toggleBtn("fs-offset-btn", this.state.offsetOn, "오프셋 -42px", "오프셋 OFF");
+      toggleBtn("fs-loupe-btn", this.state.loupeOn, "돋보기 루페", "루페 OFF");
+      toggleBtn("fs-precision-btn", this.state.precisionMode, "정밀 포인터 ON", "정밀 포인터");
+      toggleBtn("fs-pin-memo-toggle", this.state.showPinMemo, "도면 메모 ON", "도면 메모 OFF");
+      toggleBtn("fs-dim-label-toggle", this.state.showDimLabel, "치수 ON", "치수 OFF");
+      toggleBtn("fs-angle-toggle", this.state.showAngle, "각도 ON", "각도 OFF");
+      toggleBtn("fs-area-toggle", this.state.showArea, "면적 ON", "면적 OFF");
+      toggleBtn("fs-auto-close-btn", this.state.autoCloseToolDrawer, "자동 닫기 ON", "자동 닫기 OFF");
+
+      document.getElementById("fs-grid-size").value = String(this.state.gridSize);
+      const fScale = this.getFontScale();
+      const fSlider = document.getElementById("fs-font-scale");
+      const fVal = document.getElementById("fs-font-scale-val");
+      if (fSlider) fSlider.value = fScale.toFixed(1);
+      if (fVal) fVal.textContent = `${fScale.toFixed(1)}x`;
+      document.querySelectorAll("#fs-font-presets [data-font-scale]").forEach(b => {
+        b.classList.toggle("active", Math.abs(fScale - Number(b.dataset.fontScale)) < 0.05);
+      });
+      document.getElementById("fs-theme-btn").textContent = this.state.theme === "dark" ? "라이트 모드" : "다크 모드";
+      document.getElementById("fs-hand-btn").textContent = this.state.hand === "right" ? "왼손 배치" : "오른손 배치";
+
+      const isBrush = this.state.eraserMode === "brush";
+      const eb = document.getElementById("fs-eraser-mode-brush");
+      const eo = document.getElementById("fs-eraser-mode-obj");
+      eb.classList.toggle("active", isBrush); eb.classList.toggle("danger", isBrush);
+      eo.classList.toggle("active", !isBrush); eo.classList.toggle("danger", !isBrush);
+      document.getElementById("fs-eraser-size").value = String(this.state.eraserSize);
+      document.getElementById("fs-eraser-size-val").textContent = `${this.state.eraserSize}px`;
+
+      // 축척 배지 업데이트
+      const scaleBadge = document.getElementById("fs-scale-badge");
+      const calBtn = document.getElementById("fs-cal-info-btn");
+      if (this.sheet.pxPerMm) {
+        const mmPer100px = Math.round(100 / this.sheet.pxPerMm);
+        scaleBadge.style.display = "inline-block";
+        scaleBadge.textContent = `100px≈${formatMm(mmPer100px)}`;
+        calBtn.textContent = `축척: 100px≈${formatMm(mmPer100px)}`;
+      } else {
+        scaleBadge.style.display = "none";
+        calBtn.textContent = "축척: 미설정";
+      }
+
+      this.updateContextStrip();
+    }
+
+    /* ==================== 통합 하단 컨텍스트 스트립 (캔버스 중앙 방해 0!) ==================== */
+    updateContextStrip() {
+      const strip = document.getElementById("fs-context-strip");
+      strip.innerHTML = "";
+      const items = [];
+
+      if (this.state.precisionMode) {
+        const drawing = Boolean((this.state.isDrawing && this.state.currentObj) || this.state.eraserSession);
+        const hasPoly = this.state.polyPoints.length > 0;
+        const t = this.state.tool;
+        let label = "정밀", act = "점 찍기";
+        if (t === "select") { label = "선택"; act = "선택"; }
+        else if (t === "pen" || t === "eraser") { label = drawing ? "진행 중" : "정밀"; act = drawing ? "끝내기" : "시작"; }
+        else if (t === "fillPoly") { label = hasPoly ? `점 ${this.state.polyPoints.length}` : "다각"; act = "점 추가"; }
+        else if (t === "pin") { label = drawing ? "배지" : "핀"; act = drawing ? "확정" : "지시점"; }
+        else if (t === "stamp") { label = "기호"; act = "배치"; }
+        else { label = drawing ? "끝점" : "정밀"; act = drawing ? "확정" : "시작점"; }
+
+        items.push(`<span class="fs-ctx-dot"></span><span class="fs-ctx-label">${label}</span>`);
+        const btnOk = document.createElement("button");
+        btnOk.type = "button";
+        btnOk.className = "fs-btn xs teal active";
+        btnOk.textContent = act;
+        btnOk.addEventListener("click", () => this.commitPrecisionPoint());
+        items.push(btnOk);
+
+        if (drawing || hasPoly) {
+          const btnCancel = document.createElement("button");
+          btnCancel.type = "button";
+          btnCancel.className = "fs-btn xs danger";
+          btnCancel.textContent = "취소";
+          btnCancel.addEventListener("click", () => this.cancelPrecisionDraft());
+          items.push(btnCancel);
+        }
+      }
+
+      if (this.state.tool === "fillPoly" && this.state.polyPoints.length >= 3) {
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "fs-btn xs primary";
+        done.textContent = "다각형 완료";
+        done.addEventListener("click", () => this.finishPolygon());
+        items.push(done);
+      }
+
+      if (this.state.tool === "eraser") {
+        const bBrush = document.createElement("button");
+        bBrush.type = "button";
+        bBrush.className = "fs-btn xs" + (this.state.eraserMode === "brush" ? " danger active" : "");
+        bBrush.textContent = "부분";
+        bBrush.addEventListener("click", () => {
+          this.state.eraserMode = "brush";
+          this.applyUiPrefs();
+          this.scheduleAutoSave();
+        });
+        const bObj = document.createElement("button");
+        bObj.type = "button";
+        bObj.className = "fs-btn xs" + (this.state.eraserMode === "object" ? " danger active" : "");
+        bObj.textContent = "객체";
+        bObj.addEventListener("click", () => {
+          this.state.eraserMode = "object";
+          this.applyUiPrefs();
+          this.scheduleAutoSave();
+        });
+        const rng = document.createElement("input");
+        rng.type = "range";
+        rng.className = "fs-range danger-accent";
+        rng.min = "12"; rng.max = "96"; rng.step = "2";
+        rng.value = String(this.state.eraserSize);
+        rng.addEventListener("input", e => {
+          this.state.eraserSize = clamp(Number(e.target.value) || 32, 12, 96);
+          document.getElementById("fs-eraser-size").value = String(this.state.eraserSize);
+          document.getElementById("fs-eraser-size-val").textContent = `${this.state.eraserSize}px`;
+          this.renderUi();
+          this.scheduleAutoSave();
+        });
+        items.push(bBrush, bObj, rng);
+      }
+
+      const sel = this.sheet.objects.find(o => o.id === this.state.selectedId);
+      if (sel) {
+        const nameMap = { pen: "자유펜", line: "직선", curve: "곡선", rect: "사각형", circle: "원", fillRect: "반투명사각", fillPoly: "다각형", dim: "치수선", pin: `핀 #${sel.num}`, stamp: "기호" };
+        const txt = document.createElement("span");
+        txt.className = "fs-ctx-label";
+        txt.textContent = nameMap[sel.type] || "선택됨";
+        items.push(txt);
+
+        if (sel.type === "dim") {
+          const eBtn = document.createElement("button");
+          eBtn.type = "button"; eBtn.className = "fs-btn xs primary"; eBtn.textContent = "치수";
+          eBtn.addEventListener("click", () => this.openDimModalForEdit(sel));
+          items.push(eBtn);
+        }
+        if (sel.type === "line" || sel.type === "dim") {
+          const cBtn = document.createElement("button");
+          cBtn.type = "button"; cBtn.className = "fs-btn xs teal"; cBtn.textContent = "축척";
+          cBtn.addEventListener("click", () => this.openCalibrationModal(sel));
+          items.push(cBtn);
+        }
+        if (sel.type === "pin") {
+          const mBtn = document.createElement("button");
+          mBtn.type = "button"; mBtn.className = "fs-btn xs primary"; mBtn.textContent = "메모";
+          mBtn.addEventListener("click", () => {
+            this.openDrawer("memos");
+            setTimeout(() => {
+              const inp = document.querySelector(`.fs-memo-item[data-num="${sel.num}"] input`);
+              if (inp) inp.focus();
+            }, 160);
+          });
+          items.push(mBtn);
+        }
+        if (sel.type === "stamp") {
+          const rot = document.createElement("button");
+          rot.type = "button"; rot.className = "fs-btn xs"; rot.textContent = "90°";
+          rot.addEventListener("click", () => {
+            this.pushHistory();
+            sel.rot = ((sel.rot || 0) + 90) % 360;
+            this.renderDraw();
+            this.scheduleAutoSave();
+          });
+          const sMinus = document.createElement("button");
+          sMinus.type = "button"; sMinus.className = "fs-btn xs"; sMinus.textContent = "−";
+          sMinus.addEventListener("click", () => {
+            this.pushHistory();
+            sel.size = clamp((sel.size || 56) - 10, 28, 160);
+            this.renderDraw();
+            this.scheduleAutoSave();
+          });
+          const sPlus = document.createElement("button");
+          sPlus.type = "button"; sPlus.className = "fs-btn xs"; sPlus.textContent = "+";
+          sPlus.addEventListener("click", () => {
+            this.pushHistory();
+            sel.size = clamp((sel.size || 56) + 10, 28, 160);
+            this.renderDraw();
+            this.scheduleAutoSave();
+          });
+          items.push(rot, sMinus, sPlus);
+        }
+        const del = document.createElement("button");
+        del.type = "button"; del.className = "fs-btn xs danger"; del.textContent = "삭제";
+        del.addEventListener("click", () => this.deleteObjectById(sel.id));
+        items.push(del);
+      }
+
+      if (items.length === 0) {
+        strip.classList.remove("show");
+        return;
+      }
+      strip.classList.add("show");
+      items.forEach(item => {
+        if (typeof item === "string") {
+          const span = document.createElement("span");
+          span.style.display = "inline-flex";
+          span.style.alignItems = "center";
+          span.style.gap = "5px";
+          span.innerHTML = item;
+          strip.appendChild(span);
+        } else {
+          strip.appendChild(item);
+        }
+      });
+    }
+
+    /* ==================== 이벤트 바인딩 ==================== */
+    bindEvents() {
+      if (window.ResizeObserver) {
+        this.ro = new ResizeObserver(() => {
+          this.resizeCanvases();
+          this.renderAll();
+        });
+        this.ro.observe(this.wrap);
+      }
+      window.addEventListener("resize", () => {
+        this.resizeCanvases();
+        this.renderAll();
+      });
+
+      document.getElementById("fs-btn-tools").addEventListener("click", () => this.toggleDrawer("tools"));
+      document.getElementById("fs-btn-style").addEventListener("click", () => this.toggleDrawer("style"));
+      document.getElementById("fs-btn-memos").addEventListener("click", () => this.toggleDrawer("memos"));
+      document.getElementById("fs-menu-btn").addEventListener("click", () => this.toggleDrawer("sheets"));
+      document.getElementById("fs-brand-btn").addEventListener("click", () => this.openDrawer("sheets"));
+      document.getElementById("fs-backdrop").addEventListener("click", () => this.closeAllDrawers());
+      document.querySelectorAll("[data-close-drawer]").forEach(btn => btn.addEventListener("click", () => this.closeAllDrawers()));
+
+      document.querySelectorAll(".fs-drawer-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          this.state.activeSideTab = btn.dataset.sideTab;
+          this.syncSideTabs();
+        });
+      });
+
+      document.getElementById("fs-site-input").addEventListener("input", e => {
+        this.state.siteName = e.target.value;
+        document.getElementById("fs-site-label").textContent = this.state.siteName.trim() || "현장미지정";
+        this.scheduleAutoSave();
+      });
+
+      document.getElementById("fs-undo-btn").addEventListener("click", () => this.undo());
+      document.getElementById("fs-redo-btn").addEventListener("click", () => this.redo());
+      document.getElementById("fs-fit-btn").addEventListener("click", () => { this.fitViewport(); this.renderAll(); });
+      document.getElementById("fs-zoom-in").addEventListener("click", () => this.zoomAt(this.viewW / 2, this.viewH / 2, 1.25));
+      document.getElementById("fs-zoom-out").addEventListener("click", () => this.zoomAt(this.viewW / 2, this.viewH / 2, 0.8));
+
+      // 옵션 토글들
+      document.getElementById("fs-width-select").addEventListener("change", e => { this.state.lineWidth = Number(e.target.value); });
+      document.getElementById("fs-grid-size").addEventListener("change", e => { this.state.gridSize = Number(e.target.value); this.renderGrid(); this.scheduleAutoSave(); });
+      const fsFontSlider = document.getElementById("fs-font-scale");
+      if (fsFontSlider) {
+        fsFontSlider.addEventListener("input", e => {
+          this.state.fontScale = clamp(Math.round((Number(e.target.value) || 1) * 10) / 10, 0.7, 2.4);
+          this.applyUiPrefs();
+          this.renderDraw();
+          this.scheduleAutoSave();
+        });
+      }
+      document.querySelectorAll("#fs-font-presets [data-font-scale]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          this.state.fontScale = clamp(Number(btn.dataset.fontScale) || 1, 0.7, 2.4);
+          this.applyUiPrefs();
+          this.renderDraw();
+          this.scheduleAutoSave();
+        });
+      });
+      document.getElementById("fs-grid-btn").addEventListener("click", () => { this.state.gridOn = !this.state.gridOn; this.applyUiPrefs(); this.renderGrid(); this.scheduleAutoSave(); });
+      document.getElementById("fs-snap-btn").addEventListener("click", () => { this.state.snapOn = !this.state.snapOn; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      [["fs-osnap-end", "snapEnd"], ["fs-osnap-mid", "snapMid"], ["fs-osnap-near", "snapNear"], ["fs-osnap-grid", "snapGrid"]].forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("click", () => {
+          if (!this.state.snapOn) this.state.snapOn = true;
+          this.state[key] = !this.state[key];
+          this.applyUiPrefs();
+          this.scheduleAutoSave();
+        });
+      });
+      document.getElementById("fs-ortho-btn").addEventListener("click", () => { this.state.orthoOn = !this.state.orthoOn; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-offset-btn").addEventListener("click", () => { this.state.offsetOn = !this.state.offsetOn; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-loupe-btn").addEventListener("click", () => { this.state.loupeOn = !this.state.loupeOn; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-auto-close-btn").addEventListener("click", () => { this.state.autoCloseToolDrawer = !this.state.autoCloseToolDrawer; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-pin-memo-toggle").addEventListener("click", () => { this.state.showPinMemo = !this.state.showPinMemo; this.applyUiPrefs(); this.renderDraw(); this.scheduleAutoSave(); });
+      document.getElementById("fs-dim-label-toggle").addEventListener("click", () => { this.state.showDimLabel = !this.state.showDimLabel; this.applyUiPrefs(); this.renderDraw(); this.scheduleAutoSave(); });
+      document.getElementById("fs-angle-toggle").addEventListener("click", () => { this.state.showAngle = !this.state.showAngle; this.applyUiPrefs(); this.renderDraw(); this.scheduleAutoSave(); });
+      document.getElementById("fs-area-toggle").addEventListener("click", () => { this.state.showArea = !this.state.showArea; this.applyUiPrefs(); this.renderDraw(); this.scheduleAutoSave(); });
+      document.getElementById("fs-theme-btn").addEventListener("click", () => { this.state.theme = this.state.theme === "dark" ? "light" : "dark"; this.applyUiPrefs(); this.renderGrid(); this.scheduleAutoSave(); });
+      document.getElementById("fs-hand-btn").addEventListener("click", () => { this.state.hand = this.state.hand === "right" ? "left" : "right"; this.applyUiPrefs(); this.scheduleAutoSave(); this.showToast(this.state.hand === "left" ? "왼손 배치 적용" : "오른손 배치 적용"); });
+
+      document.getElementById("fs-precision-btn").addEventListener("click", () => {
+        this.state.precisionMode = !this.state.precisionMode;
+        if (this.state.precisionMode) {
+          this.ensurePrecisionCursor();
+          this.showToast("정밀 포인터 ON — 드래그 이동 후 탭해 찍기");
+        } else {
+          this.cancelPrecisionDraft();
+          this.state.cursor = null;
+        }
+        this.applyUiPrefs();
+        this.renderUi();
+        this.scheduleAutoSave();
+      });
+
+      // 지우개 옵션
+      document.getElementById("fs-eraser-mode-brush").addEventListener("click", () => { this.state.eraserMode = "brush"; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-eraser-mode-obj").addEventListener("click", () => { this.state.eraserMode = "object"; this.applyUiPrefs(); this.scheduleAutoSave(); });
+      document.getElementById("fs-eraser-size").addEventListener("input", e => {
+        this.state.eraserSize = clamp(Number(e.target.value) || 32, 12, 96);
+        this.applyUiPrefs();
+        this.renderUi();
+        this.scheduleAutoSave();
+      });
+
+      // 축척 안내 / 초기화
+      document.getElementById("fs-cal-info-btn").addEventListener("click", () => {
+        this.closeAllDrawers();
+        this.showToast("선택 도구로 직선·치수선을 탭하고 하단 [축척]을 눌러 기준 길이를 입력해 줘");
+      });
+      document.getElementById("fs-cal-reset-btn").addEventListener("click", () => {
+        this.sheet.pxPerMm = null;
+        this.applyUiPrefs();
+        this.renderDraw();
+        this.scheduleAutoSave();
+        this.showToast("현재 시트 축척을 초기화했어");
+      });
+
+      // 시트 추가
+      document.getElementById("fs-sheet-add-btn").addEventListener("click", () => {
+        const idx = this.state.sheets.length + 1;
+        const sh = createEmptySheet(`시트 ${idx}`);
+        this.state.sheets.push(sh);
+        this.switchSheet(sh.id);
+        this.showToast(`${sh.name} 추가됨`);
+      });
+
+      // 시트 이름 모달
+      document.querySelectorAll("#fs-sheet-presets .fs-chip").forEach(ch => {
+        ch.addEventListener("click", () => {
+          document.getElementById("fs-sheet-name-input").value = ch.dataset.name;
+        });
+      });
+      document.getElementById("fs-sheet-cancel").addEventListener("click", () => {
+        document.getElementById("fs-sheet-modal").classList.remove("show");
+        this.state.renamingSheetId = null;
+      });
+      document.getElementById("fs-sheet-ok").addEventListener("click", () => {
+        const val = document.getElementById("fs-sheet-name-input").value.trim();
+        const target = this.state.sheets.find(s => s.id === this.state.renamingSheetId);
+        if (target && val) {
+          target.name = val;
+          this.renderSheetList();
+          this.applyUiPrefs();
+          this.scheduleAutoSave();
+        }
+        document.getElementById("fs-sheet-modal").classList.remove("show");
+        this.state.renamingSheetId = null;
+      });
+
+      // 촬영/사진
+      const handleImg = e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        this.loadCompressedImage(file);
+        e.target.value = "";
+        this.closeAllDrawers();
+      };
+      document.getElementById("fs-cam-input").addEventListener("change", handleImg);
+      document.getElementById("fs-file-input").addEventListener("change", handleImg);
+
+      // 삼성 노트 & 저장
+      document.getElementById("fs-share-notes-btn").addEventListener("click", () => this.shareToSamsungNotes());
+      document.getElementById("fs-copy-memo-btn").addEventListener("click", () => this.copyMemoText());
+      document.getElementById("fs-copy-img-btn").addEventListener("click", () => this.copyImageClipboard());
+      document.getElementById("fs-export-btn").addEventListener("click", async () => {
+        const res = await this.exportData();
+        const filename = `${res.siteName}_${res.sheetName}_${res.timestamp.replace(/[: ]/g, "-")}.png`;
+        this.triggerDownload(res.dataUrl, filename, "png");
+      });
+      document.getElementById("fs-export-html-btn").addEventListener("click", () => this.exportHtml());
+
+      // 현재 시트 초기화 모달
+      document.getElementById("fs-clear-btn").addEventListener("click", () => {
+        this.closeAllDrawers();
+        document.getElementById("fs-confirm-modal").classList.add("show");
+      });
+      document.getElementById("fs-confirm-cancel").addEventListener("click", () => document.getElementById("fs-confirm-modal").classList.remove("show"));
+      document.getElementById("fs-confirm-ok").addEventListener("click", () => {
+        this.pushHistory();
+        const sh = this.sheet;
+        sh.objects = [];
+        sh.memos = [];
+        sh.bgDataUrl = null;
+        sh.pxPerMm = null;
+        this.bgCache.delete(sh.id);
+        this.state.polyPoints = [];
+        this.state.selectedId = null;
+        document.getElementById("fs-confirm-modal").classList.remove("show");
+        this.renderMemoPanel();
+        this.renderSheetList();
+        this.applyUiPrefs();
+        this.fitViewport();
+        this.renderAll();
+        this.scheduleAutoSave();
+        this.showToast(`${sh.name} 초기화 완료`);
+      });
+
+      // 저장 모달
+      document.getElementById("fs-save-close").addEventListener("click", () => document.getElementById("fs-save-modal").classList.remove("show"));
+      document.getElementById("fs-save-copy").addEventListener("click", () => this.copyPlainText(document.getElementById("fs-save-code").value, "HTML 코드 복사됨"));
+
+      // 치수 입력 / 축척 모달
+      const dimModal = document.getElementById("fs-dim-modal");
+      const dimInput = document.getElementById("fs-dim-input");
+      document.querySelectorAll("#fs-dim-chips .fs-chip").forEach(ch => {
+        ch.addEventListener("click", () => {
+          if (ch.dataset.set) dimInput.value = ch.dataset.set;
+          else if (ch.dataset.append) dimInput.value = dimInput.value.replace(/(mm|cm|m)\s*$/i, "").trim() + ch.dataset.append;
+          dimInput.focus();
+        });
+      });
+      document.getElementById("fs-dim-cancel").addEventListener("click", () => {
+        dimModal.classList.remove("show");
+        this.state.pendingDim = null;
+        this.state.editingDimId = null;
+        this.state.calibratingObjId = null;
+        this.renderUi();
+      });
+      document.getElementById("fs-dim-delete").addEventListener("click", () => {
+        if (this.state.editingDimId) this.deleteObjectById(this.state.editingDimId);
+        dimModal.classList.remove("show");
+        this.state.editingDimId = null;
+      });
+      const confirmDim = () => {
+        const val = dimInput.value.trim();
+        if (this.state.calibratingObjId) {
+          const target = this.sheet.objects.find(o => o.id === this.state.calibratingObjId);
+          const mm = parseLengthToMm(val);
+          if (!target || !mm) {
+            this.showToast("예: 2400mm 또는 2.4m 처럼 입력해 줘", true);
+            return;
+          }
+          const pxLen = Math.hypot(target.x2 - target.x1, target.y2 - target.y1);
+          if (pxLen < 5) {
+            this.showToast("기준 선분이 너무 짧아", true);
+            return;
+          }
+          this.pushHistory();
+          this.sheet.pxPerMm = pxLen / mm;
+          if (target.type === "dim") target.text = val.includes("m") || val.includes("cm") ? val : `${Math.round(mm).toLocaleString("ko-KR")}mm`;
+          this.state.calibratingObjId = null;
+          dimModal.classList.remove("show");
+          this.applyUiPrefs();
+          this.renderDraw();
+          this.scheduleAutoSave();
+          this.showToast("축척 설정 완료 — 치수·면적 자동 계산 ON");
+          return;
+        }
+        const text = val || "0";
+        if (this.state.editingDimId) {
+          const target = this.sheet.objects.find(o => o.id === this.state.editingDimId);
+          if (target) {
+            this.pushHistory();
+            target.text = text;
+            this.scheduleAutoSave();
+            this.showToast("치수 수정됨");
+          }
+          this.state.editingDimId = null;
+        } else if (this.state.pendingDim) {
+          this.state.pendingDim.text = text;
+          this.pushObject(this.state.pendingDim);
+          this.state.pendingDim = null;
+          this.scheduleAutoSave();
+        }
+        dimModal.classList.remove("show");
+        this.applyUiPrefs();
+        this.renderDraw();
+        this.renderUi();
+      };
+      document.getElementById("fs-dim-ok").addEventListener("click", confirmDim);
+      dimInput.addEventListener("keydown", e => { if (e.key === "Enter") confirmDim(); });
+
+      // 캔버스 포인터 이벤트
+      this.cUi.addEventListener("pointerdown", e => this.onPointerDown(e));
+      this.cUi.addEventListener("pointermove", e => this.onPointerMove(e));
+      this.cUi.addEventListener("pointerup", e => this.onPointerUp(e));
+      this.cUi.addEventListener("pointercancel", e => this.onPointerUp(e));
+      this.cUi.addEventListener("wheel", e => {
+        e.preventDefault();
+        const rect = this.cUi.getBoundingClientRect();
+        this.zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.12 : 0.89);
+      }, { passive: false });
+
+      window.addEventListener("keydown", e => {
+        if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) this.redo(); else this.undo();
+        } else if (e.key === "Escape") {
+          this.closeAllDrawers();
+          if (this.state.polyPoints.length > 0) this.finishPolygon();
+          this.state.selectedId = null;
+          this.updateContextStrip();
+          this.renderUi();
+        } else if ((e.key === "Delete" || e.key === "Backspace") && this.state.selectedId) {
+          this.deleteObjectById(this.state.selectedId);
+        }
+      });
+    }
+
+    /* ==================== 시트(다중 도면) 관리 ==================== */
+    switchSheet(id) {
+      if (!this.state.sheets.some(s => s.id === id)) return;
+      this.state.activeSheetId = id;
+      this.state.selectedId = null;
+      this.state.polyPoints = [];
+      this.state.currentObj = null;
+      this.state.isDrawing = false;
+      this.ensureBgLoaded(this.sheet);
+      this.renderSheetList();
+      this.renderMemoPanel();
+      this.updateUndoRedoButtons();
+      this.applyUiPrefs();
+      this.fitViewport();
+      this.renderAll();
+      this.scheduleAutoSave();
+    }
+
+    renderSheetList() {
+      const box = document.getElementById("fs-sheet-list");
+      box.innerHTML = "";
+      this.state.sheets.forEach(sh => {
+        const isActive = sh.id === this.state.activeSheetId;
+        const row = document.createElement("div");
+        row.className = "fs-sheet-row" + (isActive ? " active" : "");
+
+        const nameBtn = document.createElement("button");
+        nameBtn.type = "button";
+        nameBtn.className = "fs-sheet-name-btn";
+        nameBtn.innerHTML = `${escapeAttr(sh.name)} <span class="fs-sheet-meta">(${sh.objects.length})</span>`;
+        nameBtn.addEventListener("click", () => { this.switchSheet(sh.id); this.closeAllDrawers(); });
+
+        const renBtn = document.createElement("button");
+        renBtn.type = "button"; renBtn.className = "fs-btn xs"; renBtn.textContent = "이름";
+        renBtn.addEventListener("click", () => {
+          this.state.renamingSheetId = sh.id;
+          document.getElementById("fs-sheet-name-input").value = sh.name;
+          document.getElementById("fs-sheet-modal").classList.add("show");
+          setTimeout(() => document.getElementById("fs-sheet-name-input").focus(), 50);
+        });
+
+        const dupBtn = document.createElement("button");
+        dupBtn.type = "button"; dupBtn.className = "fs-btn xs"; dupBtn.textContent = "복제";
+        dupBtn.addEventListener("click", () => {
+          const copy = deepClone(sh);
+          copy.id = uid("sh");
+          copy.name = `${sh.name} 복사`;
+          this.state.sheets.push(copy);
+          this.switchSheet(copy.id);
+          this.showToast("시트를 복제했어");
+        });
+
+        row.appendChild(nameBtn);
+        row.appendChild(renBtn);
+        row.appendChild(dupBtn);
+
+        if (this.state.sheets.length > 1) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button"; delBtn.className = "fs-btn xs danger"; delBtn.textContent = "삭제";
+          delBtn.addEventListener("click", () => {
+            this.state.sheets = this.state.sheets.filter(s => s.id !== sh.id);
+            this.bgCache.delete(sh.id);
+            this.historyMap.delete(sh.id);
+            if (this.state.activeSheetId === sh.id) {
+              this.switchSheet(this.state.sheets[0].id);
+            } else {
+              this.renderSheetList();
+              this.scheduleAutoSave();
+            }
+            this.showToast("시트를 삭제했어");
+          });
+          row.appendChild(delBtn);
+        }
+        box.appendChild(row);
+      });
+    }
+
+    /* ==================== Undo / Redo (시트별 분리) ==================== */
+    pushHistory() {
+      const h = this.getHist();
+      h.undo.push({ objects: deepClone(this.sheet.objects), memos: deepClone(this.sheet.memos), pxPerMm: this.sheet.pxPerMm });
+      if (h.undo.length > MAX_HISTORY) h.undo.shift();
+      h.redo = [];
+      this.updateUndoRedoButtons();
+    }
+
+    pushObject(obj) {
+      this.pushHistory();
+      if (!obj.id) obj.id = uid();
+      this.sheet.objects.push(obj);
+      this.renderSheetList();
+      this.updateUndoRedoButtons();
+    }
+
+    undo() {
+      if (this.state.precisionMode && (this.state.isDrawing || this.state.polyPoints.length > 0)) {
+        this.cancelPrecisionDraft();
+        return;
+      }
+      const h = this.getHist();
+      if (!h.undo.length) return;
+      h.redo.push({ objects: deepClone(this.sheet.objects), memos: deepClone(this.sheet.memos), pxPerMm: this.sheet.pxPerMm });
+      const prev = h.undo.pop();
+      this.sheet.objects = prev.objects;
+      this.sheet.memos = prev.memos;
+      this.sheet.pxPerMm = prev.pxPerMm;
+      if (this.state.selectedId && !this.sheet.objects.some(o => o.id === this.state.selectedId)) this.state.selectedId = null;
+      this.renderMemoPanel();
+      this.renderSheetList();
+      this.applyUiPrefs();
+      this.updateUndoRedoButtons();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+    }
+
+    redo() {
+      const h = this.getHist();
+      if (!h.redo.length) return;
+      h.undo.push({ objects: deepClone(this.sheet.objects), memos: deepClone(this.sheet.memos), pxPerMm: this.sheet.pxPerMm });
+      const next = h.redo.pop();
+      this.sheet.objects = next.objects;
+      this.sheet.memos = next.memos;
+      this.sheet.pxPerMm = next.pxPerMm;
+      this.renderMemoPanel();
+      this.renderSheetList();
+      this.applyUiPrefs();
+      this.updateUndoRedoButtons();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+    }
+
+    updateUndoRedoButtons() {
+      const h = this.getHist();
+      document.getElementById("fs-undo-btn").disabled = h.undo.length === 0;
+      document.getElementById("fs-redo-btn").disabled = h.redo.length === 0;
+    }
+
+    deleteObjectById(id) {
+      const target = this.sheet.objects.find(o => o.id === id);
+      if (!target) return;
+      this.pushHistory();
+      this.sheet.objects = this.sheet.objects.filter(o => o.id !== id);
+      if (target.type === "pin") {
+        this.sheet.memos = this.sheet.memos.filter(m => m.num !== target.num);
+        this.renderMemoPanel();
+      }
+      if (this.state.selectedId === id) this.state.selectedId = null;
+      this.renderSheetList();
+      this.applyUiPrefs();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+    }
+
+    selectTool(id) {
+      if (this.state.tool === "fillPoly" && this.state.polyPoints.length > 0 && id !== "fillPoly") this.finishPolygon();
+      this.state.tool = id;
+      if (id !== "select") this.state.selectedId = null;
+      this.applyUiPrefs();
+      this.renderUi();
+    }
+
+    /* ==================== 캔버스 리사이즈 & 뷰포트 ==================== */
+    scheduleInitialRender() {
+      const init = () => { this.resizeCanvases(); this.fitViewport(); this.renderAll(); };
+      init();
+      requestAnimationFrame(init);
+      setTimeout(init, 140);
+    }
+
+    resizeCanvases() {
+      const rect = this.wrap.getBoundingClientRect();
+      const w = Math.max(Math.floor(rect.width), 200);
+      const h = Math.max(Math.floor(rect.height), 200);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      this.viewW = w;
+      this.viewH = h;
+      this.dpr = dpr;
+      [this.cBg, this.cGrid, this.cDraw, this.cUi].forEach(c => {
+        c.width = Math.floor(w * dpr);
+        c.height = Math.floor(h * dpr);
+      });
+    }
+
+    fitViewport() {
+      const sh = this.sheet;
+      const pad = 52;
+      const scaleX = (this.viewW - pad) / sh.canvasWidth;
+      const scaleY = (this.viewH - pad - 56) / sh.canvasHeight;
+      const scale = clamp(Math.min(scaleX, scaleY), 0.12, 1.8);
+      this.state.viewport.scale = scale;
+      this.state.viewport.x = (this.viewW - sh.canvasWidth * scale) / 2;
+      this.state.viewport.y = (this.viewH - sh.canvasHeight * scale) / 2 - 6;
+      document.getElementById("fs-zoom-badge").textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    zoomAt(sx, sy, factor) {
+      const vp = this.state.viewport;
+      const newScale = clamp(vp.scale * factor, 0.15, 8);
+      const ratio = newScale / vp.scale;
+      vp.x = sx - (sx - vp.x) * ratio;
+      vp.y = sy - (sy - vp.y) * ratio;
+      vp.scale = newScale;
+      document.getElementById("fs-zoom-badge").textContent = `${Math.round(newScale * 100)}%`;
+      this.renderAll();
+    }
+
+    /* ==================== 스냅 / 정밀 포인터 / 실시간 지우개 ==================== */
+    projectOnSeg(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-6) return { x: x1, y: y1, dist: Math.hypot(px - x1, py - y1) };
+      const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      const qx = x1 + dx * t, qy = y1 + dy * t;
+      return { x: qx, y: qy, dist: Math.hypot(px - qx, py - qy) };
+    }
+
+    collectOsnapTargets(excludeId) {
+      const ends = [], mids = [], segs = [], circles = [];
+      for (const o of this.sheet.objects) {
+        if (!o || o.id === excludeId || o.type === "eraser") continue;
+        if (o.type === "line" || o.type === "dim") {
+          ends.push({ x: o.x1, y: o.y1, type: "end" }, { x: o.x2, y: o.y2, type: "end" });
+          mids.push({ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2, type: "mid" });
+          segs.push([o.x1, o.y1, o.x2, o.y2]);
+        } else if (o.type === "curve") {
+          ends.push({ x: o.x1, y: o.y1, type: "end" }, { x: o.x2, y: o.y2, type: "end" });
+        } else if (o.type === "rect" || o.type === "fillRect") {
+          const x1 = o.x1, y1 = o.y1, x2 = o.x2, y2 = o.y2;
+          ends.push({ x: x1, y: y1, type: "end" }, { x: x2, y: y1, type: "end" }, { x: x2, y: y2, type: "end" }, { x: x1, y: y2, type: "end" });
+          mids.push(
+            { x: (x1 + x2) / 2, y: y1, type: "mid" },
+            { x: x2, y: (y1 + y2) / 2, type: "mid" },
+            { x: (x1 + x2) / 2, y: y2, type: "mid" },
+            { x: x1, y: (y1 + y2) / 2, type: "mid" },
+            { x: (x1 + x2) / 2, y: (y1 + y2) / 2, type: "center" }
+          );
+          segs.push([x1, y1, x2, y1], [x2, y1, x2, y2], [x2, y2, x1, y2], [x1, y2, x1, y1]);
+        } else if (o.type === "circle") {
+          const r = Math.hypot(o.x2 - o.x1, o.y2 - o.y1);
+          mids.push({ x: o.x1, y: o.y1, type: "center" });
+          if (r > 2) circles.push({ cx: o.x1, cy: o.y1, r });
+        } else if (o.type === "fillPoly" && Array.isArray(o.points) && o.points.length) {
+          const pts = o.points;
+          let sx = 0, sy = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i], n = pts[(i + 1) % pts.length];
+            ends.push({ x: p.x, y: p.y, type: "end" });
+            sx += p.x; sy += p.y;
+            if (pts.length > 1) {
+              mids.push({ x: (p.x + n.x) / 2, y: (p.y + n.y) / 2, type: "mid" });
+              segs.push([p.x, p.y, n.x, n.y]);
+            }
+          }
+          if (pts.length >= 3) mids.push({ x: sx / pts.length, y: sy / pts.length, type: "center" });
+        } else if (o.type === "pin") {
+          ends.push({ x: o.x, y: o.y, type: "end" });
+          if (this.hasLeader(o)) ends.push({ x: o.ax, y: o.ay, type: "end" });
+        } else if (o.type === "stamp") {
+          ends.push({ x: o.x, y: o.y, type: "end" });
+        }
+      }
+      return { ends, mids, segs, circles };
+    }
+
+    shouldSnapTool(tool) {
+      return ["line", "curve", "rect", "circle", "fillRect", "fillPoly", "dim", "pin", "stamp"].includes(tool);
+    }
+
+    snapWorldPoint(wx, wy, anchorPt, excludeId) {
+      const vp = this.state.viewport;
+      let rx = wx, ry = wy, indicator = null;
+      if (this.state.orthoOn && anchorPt) {
+        const dx = rx - anchorPt.x, dy = ry - anchorPt.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 8) {
+          const ang = Math.atan2(dy, dx);
+          const snapped = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+          if (Math.abs(ang - snapped) < 0.18) {
+            rx = anchorPt.x + Math.cos(snapped) * len;
+            ry = anchorPt.y + Math.sin(snapped) * len;
+          }
+        }
+      }
+      if (this.state.snapOn) {
+        const exId = excludeId !== undefined ? excludeId : (this.state.currentObj ? this.state.currentObj.id : null);
+        const { ends, mids, segs, circles } = this.collectOsnapTargets(exId);
+        const endTol = 20 / vp.scale;
+        const midTol = 18 / vp.scale;
+        const nearTol = 15 / vp.scale;
+        let found = null;
+
+        // 우선순위 1: 끝점(Endpoint)
+        if (this.state.snapEnd) {
+          let best = endTol;
+          for (const p of ends) {
+            const d = Math.hypot(rx - p.x, ry - p.y);
+            if (d < best) { best = d; found = p; }
+          }
+        }
+        // 우선순위 2: 중간점(Midpoint) / 중심점(Center)
+        if (!found && this.state.snapMid) {
+          let best = midTol;
+          for (const p of mids) {
+            const d = Math.hypot(rx - p.x, ry - p.y);
+            if (d < best) { best = d; found = p; }
+          }
+        }
+        // 우선순위 3: 선 위 근접점(Nearest / On-line)
+        if (!found && this.state.snapNear) {
+          let best = nearTol;
+          for (const s of segs) {
+            const q = this.projectOnSeg(rx, ry, s[0], s[1], s[2], s[3]);
+            if (q.dist < best) { best = q.dist; found = { x: q.x, y: q.y, type: "near" }; }
+          }
+          for (const c of circles) {
+            const dc = Math.hypot(rx - c.cx, ry - c.cy);
+            if (dc > 1e-3) {
+              const dist = Math.abs(dc - c.r);
+              if (dist < best) {
+                best = dist;
+                found = { x: c.cx + (rx - c.cx) / dc * c.r, y: c.cy + (ry - c.cy) / dc * c.r, type: "near" };
+              }
+            }
+          }
+        }
+
+        if (found) {
+          rx = found.x; ry = found.y;
+          indicator = { x: rx, y: ry, type: found.type };
+        } else if (this.state.gridOn && this.state.snapGrid) {
+          // 우선순위 4: 격자(Grid)
+          const g = this.state.gridSize;
+          rx = Math.round(rx / g) * g;
+          ry = Math.round(ry / g) * g;
+          indicator = { x: rx, y: ry, type: "grid" };
+        }
+      }
+      return { x: rx, y: ry, indicator };
+    }
+
+    screenToWorld(sx, sy, isTouch, applySnap, anchorPt) {
+      const offsetY = (isTouch && this.state.offsetOn) ? -42 : 0;
+      const vp = this.state.viewport;
+      const rawX = (sx - vp.x) / vp.scale;
+      const rawY = (sy + offsetY - vp.y) / vp.scale;
+      const pt = applySnap ? this.snapWorldPoint(rawX, rawY, anchorPt) : { x: rawX, y: rawY, indicator: null };
+      return { x: pt.x, y: pt.y, screenX: sx, screenY: sy + offsetY, indicator: pt.indicator };
+    }
+
+    ensurePrecisionCursor() {
+      if (!this.state.cursor) {
+        const vp = this.state.viewport;
+        this.state.cursor = { x: (this.viewW / 2 - vp.x) / vp.scale, y: (this.viewH / 2 - vp.y) / vp.scale };
+      }
+    }
+
+    cancelPrecisionDraft() {
+      if (this.state.eraserSession) this.cancelEraserSession();
+      this.state.isDrawing = false;
+      this.state.currentObj = null;
+      this.state.polyPoints = [];
+      this.state.snapIndicator = null;
+      this.updateContextStrip();
+      this.renderUi();
+    }
+
+    commitPrecisionPoint() {
+      this.ensurePrecisionCursor();
+      const tool = this.state.tool;
+      const anchor = (this.state.currentObj && ["line", "dim", "curve"].includes(this.state.currentObj.type))
+        ? { x: this.state.currentObj.x1, y: this.state.currentObj.y1 } : null;
+      const pt = this.shouldSnapTool(tool) ? this.snapWorldPoint(this.state.cursor.x, this.state.cursor.y, anchor) : { x: this.state.cursor.x, y: this.state.cursor.y, indicator: null };
+
+      if (tool === "select") {
+        const hit = this.hitTest(pt.x, pt.y);
+        this.state.selectedId = hit ? hit.obj.id : null;
+        this.updateContextStrip();
+        this.renderMemoPanel();
+        this.renderDraw();
+        this.renderUi();
+        return;
+      }
+      if (tool === "stamp") {
+        this.pushObject({ id: uid(), type: "stamp", stamp: this.state.activeStamp, x: pt.x, y: pt.y, size: 64, rot: 0, color: this.state.color });
+        this.renderDraw();
+        this.scheduleAutoSave();
+        return;
+      }
+      if (tool === "fillPoly") {
+        this.state.polyPoints.push({ x: pt.x, y: pt.y });
+        this.updateContextStrip();
+        this.renderUi();
+        return;
+      }
+      if (tool === "eraser") {
+        if (!this.state.eraserSession) {
+          this.startEraserSession(pt.x, pt.y);
+          this.state.isDrawing = true;
+        } else {
+          this.finishEraserSession();
+        }
+        this.updateContextStrip();
+        this.renderUi();
+        return;
+      }
+      if (!this.state.isDrawing || !this.state.currentObj) {
+        if (tool === "pin") {
+          const maxNum = this.sheet.memos.reduce((acc, m) => Math.max(acc, m.num), 0);
+          this.state.isDrawing = true;
+          this.state.currentObj = { id: uid(), type: "pin", num: maxNum + 1, color: this.state.color, ax: pt.x, ay: pt.y, x: pt.x, y: pt.y };
+        } else {
+          this.state.isDrawing = true;
+          const base = { id: uid(), type: tool, color: this.state.color, lineWidth: this.state.lineWidth, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+          if (tool === "pen") base.points = [{ x: pt.x, y: pt.y }];
+          this.state.currentObj = base;
+        }
+        this.updateContextStrip();
+        this.renderUi();
+        return;
+      }
+
+      const obj = this.state.currentObj;
+      this.state.isDrawing = false;
+      this.state.currentObj = null;
+      if (obj.type === "pin") {
+        obj.x = pt.x; obj.y = pt.y;
+        if (Math.hypot(obj.x - obj.ax, obj.y - obj.ay) <= 14) { obj.ax = obj.x; obj.ay = obj.y; }
+        this.pushHistory();
+        this.sheet.objects.push(obj);
+        this.sheet.memos.push({ num: obj.num, text: "" });
+        this.state.selectedId = obj.id;
+        this.renderMemoPanel();
+        this.renderSheetList();
+        this.scheduleAutoSave();
+      } else if (obj.type === "dim") {
+        obj.x2 = pt.x; obj.y2 = pt.y;
+        if (Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 10) this.openDimModalForNew(obj);
+      } else {
+        if (obj.type === "pen") obj.points.push({ x: pt.x, y: pt.y });
+        else { obj.x2 = pt.x; obj.y2 = pt.y; }
+        const ok = obj.type === "pen" ? obj.points.length >= 1 : Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 4;
+        if (ok) { this.pushObject(obj); this.scheduleAutoSave(); }
+      }
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+    }
+
+    startEraserSession(wx, wy) {
+      const snapObj = deepClone(this.sheet.objects);
+      const snapMemo = deepClone(this.sheet.memos);
+      if (this.state.eraserMode === "object") {
+        this.state.eraserSession = { mode: "object", snapshotObjects: snapObj, snapshotMemos: snapMemo, deletedAny: false };
+        this.eraseObjectAt(wx, wy);
+      } else {
+        const erObj = { id: uid(), type: "eraser", color: "#000000", lineWidth: this.state.eraserSize, eraserSize: this.state.eraserSize, points: [{ x: wx, y: wy }] };
+        this.state.eraserSession = { mode: "brush", snapshotObjects: snapObj, snapshotMemos: snapMemo, erObj };
+        this.sheet.objects.push(erObj);
+        this.state.currentObj = erObj;
+        this.state.isDrawing = true;
+        this.renderDraw();
+      }
+      this.state.eraserCursor = { x: wx, y: wy };
+    }
+
+    moveEraserSession(wx, wy) {
+      this.state.eraserCursor = { x: wx, y: wy };
+      const ses = this.state.eraserSession;
+      if (!ses) return;
+      if (ses.mode === "object") this.eraseObjectAt(wx, wy);
+      else if (ses.erObj) {
+        const last = ses.erObj.points[ses.erObj.points.length - 1];
+        if (!last || Math.hypot(wx - last.x, wy - last.y) >= 1.5 / this.state.viewport.scale) {
+          ses.erObj.points.push({ x: wx, y: wy });
+          this.renderDraw();
+        }
+      }
+    }
+
+    finishEraserSession() {
+      const ses = this.state.eraserSession;
+      this.state.eraserSession = null;
+      this.state.isDrawing = false;
+      this.state.currentObj = null;
+      this.state.eraserCursor = null;
+      if (!ses) return;
+      if (ses.mode === "brush" || ses.deletedAny) {
+        const h = this.getHist();
+        h.undo.push({ objects: ses.snapshotObjects, memos: ses.snapshotMemos, pxPerMm: this.sheet.pxPerMm });
+        if (h.undo.length > MAX_HISTORY) h.undo.shift();
+        h.redo = [];
+        this.updateUndoRedoButtons();
+        this.renderSheetList();
+        this.scheduleAutoSave();
+      }
+      this.renderDraw();
+      this.renderUi();
+    }
+
+    cancelEraserSession() {
+      const ses = this.state.eraserSession;
+      if (!ses) return;
+      this.sheet.objects = ses.snapshotObjects;
+      this.sheet.memos = ses.snapshotMemos;
+      this.state.eraserSession = null;
+      this.state.isDrawing = false;
+      this.state.currentObj = null;
+      this.state.eraserCursor = null;
+      this.renderMemoPanel();
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+    }
+
+    eraseObjectAt(wx, wy) {
+      const tol = Math.max(12, this.state.eraserSize / 2);
+      const ses = this.state.eraserSession;
+      const toRemove = new Set(), toRemovePins = new Set();
+      for (const o of this.sheet.objects) {
+        if (o.type === "eraser") continue;
+        let hit = false;
+        if (o.type === "stamp") {
+          hit = Math.hypot(wx - o.x, wy - o.y) <= Math.max(tol, (o.size || 64) * 0.55);
+        } else if (o.type === "pin") {
+          hit = Math.hypot(wx - o.x, wy - o.y) <= Math.max(22, tol) || (this.hasLeader(o) && this.pointToSegDist(wx, wy, o.ax, o.ay, o.x, o.y) <= tol);
+        } else if (o.type === "dim" || o.type === "line" || o.type === "curve") {
+          hit = this.pointToSegDist(wx, wy, o.x1, o.y1, o.x2, o.y2) <= tol;
+        } else if (o.type === "rect" || o.type === "fillRect") {
+          hit = wx >= Math.min(o.x1, o.x2) - tol && wx <= Math.max(o.x1, o.x2) + tol && wy >= Math.min(o.y1, o.y2) - tol && wy <= Math.max(o.y1, o.y2) + tol;
+        } else if (o.type === "circle") {
+          hit = Math.abs(Math.hypot(wx - o.x1, wy - o.y1) - Math.hypot(o.x2 - o.x1, o.y2 - o.y1)) <= tol;
+        } else if ((o.type === "pen" || o.type === "fillPoly") && Array.isArray(o.points)) {
+          for (let j = 1; j < o.points.length; j++) {
+            if (this.pointToSegDist(wx, wy, o.points[j - 1].x, o.points[j - 1].y, o.points[j].x, o.points[j].y) <= tol) { hit = true; break; }
+          }
+        }
+        if (hit) { toRemove.add(o.id); if (o.type === "pin") toRemovePins.add(o.num); }
+      }
+      if (toRemove.size > 0) {
+        this.sheet.objects = this.sheet.objects.filter(o => !toRemove.has(o.id));
+        if (toRemovePins.size > 0) { this.sheet.memos = this.sheet.memos.filter(m => !toRemovePins.has(m.num)); this.renderMemoPanel(); }
+        if (this.state.selectedId && toRemove.has(this.state.selectedId)) { this.state.selectedId = null; this.updateContextStrip(); }
+        if (ses) ses.deletedAny = true;
+        this.renderDraw();
+      }
+    }
+
+    /* ==================== 히트 테스트 ==================== */
+    pointToSegDist(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    hasLeader(pin) {
+      return Number.isFinite(pin.ax) && Number.isFinite(pin.ay) && Math.hypot(pin.x - pin.ax, pin.y - pin.ay) > 14;
+    }
+
+    hitTest(wx, wy) {
+      const tol = 20 / this.state.viewport.scale;
+      for (let i = this.sheet.objects.length - 1; i >= 0; i--) {
+        const o = this.sheet.objects[i];
+        if (o.type === "eraser") continue;
+        if (o.type === "stamp") {
+          if (Math.hypot(wx - o.x, wy - o.y) <= Math.max(28, (o.size || 64) * 0.6)) return { obj: o, part: "body" };
+        } else if (o.type === "pin") {
+          if (this.hasLeader(o) && Math.hypot(wx - o.ax, wy - o.ay) <= Math.max(22, tol)) return { obj: o, part: "anchor" };
+          if (Math.hypot(wx - o.x, wy - o.y) <= Math.max(this.getPinRadius() + 6, tol)) return { obj: o, part: "badge" };
+          if (this.hasLeader(o) && this.pointToSegDist(wx, wy, o.ax, o.ay, o.x, o.y) <= tol) return { obj: o, part: "body" };
+        } else if (o.type === "dim" || o.type === "line" || o.type === "curve") {
+          if (this.pointToSegDist(wx, wy, o.x1, o.y1, o.x2, o.y2) <= tol) return { obj: o, part: "body" };
+        } else if (o.type === "rect" || o.type === "fillRect") {
+          if (wx >= Math.min(o.x1, o.x2) - tol && wx <= Math.max(o.x1, o.x2) + tol && wy >= Math.min(o.y1, o.y2) - tol && wy <= Math.max(o.y1, o.y2) + tol) return { obj: o, part: "body" };
+        } else if (o.type === "circle") {
+          if (Math.abs(Math.hypot(wx - o.x1, wy - o.y1) - Math.hypot(o.x2 - o.x1, o.y2 - o.y1)) <= tol) return { obj: o, part: "body" };
+        } else if ((o.type === "pen" || o.type === "fillPoly") && Array.isArray(o.points)) {
+          for (let j = 1; j < o.points.length; j++) {
+            if (this.pointToSegDist(wx, wy, o.points[j - 1].x, o.points[j - 1].y, o.points[j].x, o.points[j].y) <= tol) return { obj: o, part: "body" };
+          }
+        }
+      }
+      return null;
+    }
+
+    translateObj(o, dx, dy, part) {
+      if (o.type === "stamp") { o.x += dx; o.y += dy; }
+      else if (o.type === "pin") {
+        if (part === "anchor") { o.ax += dx; o.ay += dy; }
+        else if (part === "badge") { o.x += dx; o.y += dy; }
+        else { o.x += dx; o.y += dy; if (Number.isFinite(o.ax)) { o.ax += dx; o.ay += dy; } }
+      } else if (o.type === "pen" || o.type === "fillPoly") o.points.forEach(p => { p.x += dx; p.y += dy; });
+      else { o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; }
+    }
+
+    /* ==================== 포인터 입력 ==================== */
+    onPointerDown(e) {
+      e.preventDefault();
+      try { this.cUi.setPointerCapture(e.pointerId); } catch (_) {}
+      const rect = this.cUi.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      this.state.pointers.set(e.pointerId, { x: sx, y: sy });
+
+      if (this.state.pointers.size === 2) {
+        this.state.trackpad = null;
+        if (!this.state.precisionMode) {
+          if (this.state.eraserSession) this.cancelEraserSession();
+          this.state.isDrawing = false;
+          this.state.currentObj = null;
+        }
+        this.state.draggingObj = null;
+        this.state.crosshair = null;
+        const pts = Array.from(this.state.pointers.values());
+        this.state.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        this.state.pinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        this.renderUi();
+        return;
+      }
+      if (this.state.pointers.size > 2) return;
+
+      if (this.state.precisionMode) {
+        this.ensurePrecisionCursor();
+        this.state.trackpad = { lastSx: sx, lastSy: sy, movedDist: 0 };
+        this.renderUi();
+        return;
+      }
+
+      const isTouch = e.pointerType === "touch";
+      const pt = this.screenToWorld(sx, sy, isTouch, this.shouldSnapTool(this.state.tool), null);
+
+      if (this.state.tool === "select") {
+        const hit = this.hitTest(pt.x, pt.y);
+        if (hit) {
+          this.state.selectedId = hit.obj.id;
+          this.state.draggingObj = { id: hit.obj.id, part: hit.part, lastX: pt.x, lastY: pt.y, moved: false, snapObj: deepClone(this.sheet.objects), snapMemo: deepClone(this.sheet.memos) };
+        } else {
+          this.state.selectedId = null;
+          this.state.draggingObj = { type: "pan", lastSx: sx, lastSy: sy };
+        }
+        this.updateContextStrip();
+        this.renderMemoPanel();
+        this.renderDraw();
+        this.renderUi();
+        return;
+      }
+
+      if (this.state.tool === "stamp") {
+        const obj = { id: uid(), type: "stamp", stamp: this.state.activeStamp, x: pt.x, y: pt.y, size: 64, rot: 0, color: this.state.color };
+        this.pushObject(obj);
+        this.state.selectedId = obj.id;
+        this.updateContextStrip();
+        this.renderDraw();
+        this.scheduleAutoSave();
+        return;
+      }
+
+      if (isTouch) {
+        this.state.crosshair = { x: pt.x, y: pt.y, sx: pt.screenX, sy: pt.screenY };
+        this.state.snapIndicator = pt.indicator;
+      }
+
+      if (this.state.tool === "eraser") {
+        this.startEraserSession(pt.x, pt.y);
+        this.renderUi();
+        return;
+      }
+      if (this.state.tool === "fillPoly") {
+        this.state.polyPoints.push({ x: pt.x, y: pt.y });
+        this.updateContextStrip();
+        this.renderUi();
+        return;
+      }
+      if (this.state.tool === "pin") {
+        const maxNum = this.sheet.memos.reduce((acc, m) => Math.max(acc, m.num), 0);
+        this.state.isDrawing = true;
+        this.state.currentObj = { id: uid(), type: "pin", num: maxNum + 1, color: this.state.color, ax: pt.x, ay: pt.y, x: pt.x, y: pt.y };
+        this.renderUi();
+        return;
+      }
+
+      this.state.isDrawing = true;
+      const base = { id: uid(), type: this.state.tool, color: this.state.color, lineWidth: this.state.lineWidth, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+      if (this.state.tool === "pen") base.points = [{ x: pt.x, y: pt.y }];
+      this.state.currentObj = base;
+      this.renderUi();
+    }
+
+    onPointerMove(e) {
+      if (!this.state.pointers.has(e.pointerId)) return;
+      e.preventDefault();
+      const rect = this.cUi.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      this.state.pointers.set(e.pointerId, { x: sx, y: sy });
+
+      if (this.state.pointers.size === 2) {
+        const pts = Array.from(this.state.pointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        if (this.state.pinchDist > 0) {
+          this.state.viewport.x += mid.x - this.state.pinchMid.x;
+          this.state.viewport.y += mid.y - this.state.pinchMid.y;
+          this.zoomAt(mid.x, mid.y, dist / this.state.pinchDist);
+        }
+        this.state.pinchDist = dist;
+        this.state.pinchMid = mid;
+        return;
+      }
+
+      if (this.state.precisionMode && this.state.trackpad) {
+        const tp = this.state.trackpad;
+        const dx = sx - tp.lastSx, dy = sy - tp.lastSy;
+        tp.movedDist += Math.hypot(dx, dy);
+        tp.lastSx = sx; tp.lastSy = sy;
+        this.ensurePrecisionCursor();
+        this.state.cursor.x += dx / this.state.viewport.scale;
+        this.state.cursor.y += dy / this.state.viewport.scale;
+        const anchor = (this.state.currentObj && ["line", "dim", "curve"].includes(this.state.currentObj.type))
+          ? { x: this.state.currentObj.x1, y: this.state.currentObj.y1 } : null;
+        const snapped = this.shouldSnapTool(this.state.tool)
+          ? this.snapWorldPoint(this.state.cursor.x, this.state.cursor.y, anchor)
+          : { x: this.state.cursor.x, y: this.state.cursor.y, indicator: null };
+        this.state.snapIndicator = snapped.indicator;
+
+        if (this.state.eraserSession) {
+          this.moveEraserSession(snapped.x, snapped.y);
+          this.renderUi();
+          return;
+        }
+        if (this.state.isDrawing && this.state.currentObj) {
+          const obj = this.state.currentObj;
+          if (obj.type === "pin") { obj.x = snapped.x; obj.y = snapped.y; }
+          else if (obj.type === "pen") {
+            const last = obj.points[obj.points.length - 1];
+            if (!last || Math.hypot(snapped.x - last.x, snapped.y - last.y) > 2 / this.state.viewport.scale) obj.points.push({ x: snapped.x, y: snapped.y });
+          } else { obj.x2 = snapped.x; obj.y2 = snapped.y; }
+        }
+        this.renderUi();
+        return;
+      }
+
+      if (this.state.draggingObj) {
+        const drag = this.state.draggingObj;
+        if (drag.type === "pan") {
+          this.state.viewport.x += sx - drag.lastSx;
+          this.state.viewport.y += sy - drag.lastSy;
+          drag.lastSx = sx; drag.lastSy = sy;
+          this.renderAll();
+          return;
+        }
+        const pt = this.screenToWorld(sx, sy, e.pointerType === "touch", false, null);
+        const dx = pt.x - drag.lastX, dy = pt.y - drag.lastY;
+        if (Math.hypot(dx, dy) > 0.5) {
+          const target = this.sheet.objects.find(o => o.id === drag.id);
+          if (target) {
+            this.translateObj(target, dx, dy, drag.part);
+            drag.lastX = pt.x; drag.lastY = pt.y; drag.moved = true;
+            this.renderDraw();
+            this.renderUi();
+          }
+        }
+        return;
+      }
+
+      const isTouch = e.pointerType === "touch";
+      const anchor = (this.state.currentObj && ["line", "dim", "curve"].includes(this.state.currentObj.type))
+        ? { x: this.state.currentObj.x1, y: this.state.currentObj.y1 } : null;
+      const pt = this.screenToWorld(sx, sy, isTouch, this.shouldSnapTool(this.state.tool), anchor);
+      if (isTouch) { this.state.crosshair = { x: pt.x, y: pt.y, sx: pt.screenX, sy: pt.screenY }; }
+      this.state.snapIndicator = pt.indicator;
+
+      if (this.state.eraserSession) {
+        this.moveEraserSession(pt.x, pt.y);
+        this.renderUi();
+        return;
+      }
+      if (!this.state.isDrawing || !this.state.currentObj) {
+        this.state.eraserCursor = this.state.tool === "eraser" ? { x: pt.x, y: pt.y } : null;
+        this.renderUi();
+        return;
+      }
+      const obj = this.state.currentObj;
+      if (obj.type === "pin") { obj.x = pt.x; obj.y = pt.y; }
+      else if (obj.type === "pen") obj.points.push({ x: pt.x, y: pt.y });
+      else { obj.x2 = pt.x; obj.y2 = pt.y; }
+      this.renderUi();
+    }
+
+    onPointerUp(e) {
+      this.state.pointers.delete(e.pointerId);
+      if (this.state.pointers.size < 2) this.state.pinchDist = 0;
+      this.state.crosshair = null;
+      this.state.snapIndicator = null;
+
+      if (this.state.precisionMode && this.state.trackpad) {
+        const tp = this.state.trackpad;
+        this.state.trackpad = null;
+        if (tp.movedDist <= 8) this.commitPrecisionPoint();
+        else this.renderUi();
+        return;
+      }
+      if (this.state.draggingObj) {
+        const drag = this.state.draggingObj;
+        this.state.draggingObj = null;
+        if (drag.type !== "pan" && drag.moved) {
+          const h = this.getHist();
+          h.undo.push({ objects: drag.snapObj, memos: drag.snapMemo, pxPerMm: this.sheet.pxPerMm });
+          if (h.undo.length > MAX_HISTORY) h.undo.shift();
+          h.redo = [];
+          this.updateUndoRedoButtons();
+          this.scheduleAutoSave();
+        }
+        return;
+      }
+      if (this.state.eraserSession && !this.state.precisionMode) {
+        this.finishEraserSession();
+        return;
+      }
+      if (this.state.isDrawing && this.state.currentObj) {
+        const obj = this.state.currentObj;
+        this.state.isDrawing = false;
+        this.state.currentObj = null;
+        if (obj.type === "pin") {
+          if (Math.hypot(obj.x - obj.ax, obj.y - obj.ay) <= 14) { obj.ax = obj.x; obj.ay = obj.y; }
+          this.pushHistory();
+          this.sheet.objects.push(obj);
+          this.sheet.memos.push({ num: obj.num, text: "" });
+          this.state.selectedId = obj.id;
+          this.renderMemoPanel();
+          this.renderSheetList();
+          this.updateContextStrip();
+          this.scheduleAutoSave();
+        } else if (obj.type === "dim") {
+          if (Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 10) this.openDimModalForNew(obj);
+        } else {
+          const ok = obj.type === "pen" ? obj.points.length >= 1 : Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 4;
+          if (ok) { this.pushObject(obj); this.scheduleAutoSave(); }
+        }
+        this.renderDraw();
+      }
+      this.renderUi();
+    }
+
+    finishPolygon() {
+      if (this.state.polyPoints.length >= 3) {
+        this.pushObject({ id: uid(), type: "fillPoly", color: this.state.color, lineWidth: this.state.lineWidth, points: [...this.state.polyPoints] });
+        this.scheduleAutoSave();
+      }
+      this.state.polyPoints = [];
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+    }
+
+    /* ==================== 치수 / 축척 모달 ==================== */
+    openDimModalForNew(obj) {
+      this.state.pendingDim = obj;
+      this.state.editingDimId = null;
+      this.state.calibratingObjId = null;
+      document.getElementById("fs-dim-title").textContent = "치수 입력";
+      const desc = document.getElementById("fs-dim-desc");
+      const inp = document.getElementById("fs-dim-input");
+      if (this.sheet.pxPerMm) {
+        const autoMm = Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) / this.sheet.pxPerMm;
+        const suggested = formatMm(autoMm);
+        inp.value = suggested;
+        desc.style.display = "block";
+        desc.textContent = `축척 자동 계산값: ${suggested} (직접 수정 가능)`;
+      } else {
+        inp.value = "";
+        desc.style.display = "none";
+      }
+      document.getElementById("fs-dim-delete").style.display = "none";
+      document.getElementById("fs-dim-modal").classList.add("show");
+      setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    }
+
+    openDimModalForEdit(obj) {
+      this.state.pendingDim = null;
+      this.state.editingDimId = obj.id;
+      this.state.calibratingObjId = null;
+      document.getElementById("fs-dim-title").textContent = "치수선 수정";
+      document.getElementById("fs-dim-desc").style.display = "none";
+      document.getElementById("fs-dim-delete").style.display = "inline-flex";
+      const inp = document.getElementById("fs-dim-input");
+      inp.value = obj.text || "";
+      document.getElementById("fs-dim-modal").classList.add("show");
+      setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    }
+
+    openCalibrationModal(obj) {
+      this.state.calibratingObjId = obj.id;
+      this.state.editingDimId = null;
+      this.state.pendingDim = null;
+      document.getElementById("fs-dim-title").textContent = "기준 길이로 축척 설정";
+      const desc = document.getElementById("fs-dim-desc");
+      desc.style.display = "block";
+      desc.textContent = "선택한 선분의 실제 길이를 입력하면 이 시트의 모든 치수·면적이 자동 계산돼.";
+      document.getElementById("fs-dim-delete").style.display = "none";
+      const inp = document.getElementById("fs-dim-input");
+      inp.value = obj.text && parseLengthToMm(obj.text) ? obj.text : "2,400mm";
+      document.getElementById("fs-dim-modal").classList.add("show");
+      setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    }
+
+    /* ==================== 메모 패널 ==================== */
+    renderMemoPanel() {
+      const list = document.getElementById("fs-memo-list");
+      const cnt = String(this.sheet.memos.length);
+      document.getElementById("fs-memo-count").textContent = cnt;
+      document.getElementById("fs-dock-memo-count").textContent = cnt;
+      document.getElementById("fs-edge-memo-count").textContent = cnt;
+
+      list.innerHTML = "";
+      if (this.sheet.memos.length === 0) {
+        list.innerHTML = '<div class="fs-memo-empty">도구 서랍에서 <strong>지시선핀</strong>을 선택해 도면을 탭하거나 드래그하면 여기에 메모가 쌓여.</div>';
+        return;
+      }
+
+      this.sheet.memos.forEach((m, idx) => {
+        const pinObj = this.sheet.objects.find(o => o.type === "pin" && o.num === m.num);
+        const row = document.createElement("div");
+        row.className = "fs-memo-item" + (pinObj && pinObj.id === this.state.selectedId ? " selected" : "");
+        row.dataset.num = String(m.num);
+        row.innerHTML = `
+          <div class="fs-memo-badge" style="background:${pinObj ? escapeAttr(pinObj.color) : "var(--accent)"}">${m.num}</div>
+          <input type="text" value="${escapeAttr(m.text)}" placeholder="${m.num}번 메모 입력">
+          <button type="button" class="fs-btn xs danger" aria-label="삭제">✕</button>
+        `;
+        row.querySelector(".fs-memo-badge").addEventListener("click", () => {
+          if (!pinObj) return;
+          this.state.selectedId = pinObj.id;
+          this.state.viewport.x = this.viewW / 2 - pinObj.x * this.state.viewport.scale;
+          this.state.viewport.y = this.viewH / 2 - pinObj.y * this.state.viewport.scale;
+          this.closeAllDrawers();
+          this.updateContextStrip();
+          this.renderAll();
+        });
+        row.querySelector("input").addEventListener("input", e => {
+          m.text = e.target.value;
+          this.renderDraw();
+          this.scheduleAutoSave();
+        });
+        row.querySelector("button").addEventListener("click", () => {
+          this.pushHistory();
+          this.sheet.memos.splice(idx, 1);
+          this.sheet.objects = this.sheet.objects.filter(o => !(o.type === "pin" && o.num === m.num));
+          if (pinObj && pinObj.id === this.state.selectedId) this.state.selectedId = null;
+          this.renderMemoPanel();
+          this.renderSheetList();
+          this.updateContextStrip();
+          this.renderDraw();
+          this.scheduleAutoSave();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    /* ==================== 4계층 렌더링 (면적/각도/기호 스탬프 포함) ==================== */
+    applyTransform(ctx) {
+      const vp = this.state.viewport;
+      ctx.setTransform(vp.scale * this.dpr, 0, 0, vp.scale * this.dpr, vp.x * this.dpr, vp.y * this.dpr);
+    }
+
+    renderAll() { this.renderBg(); this.renderGrid(); this.renderDraw(); this.renderUi(); }
+
+    renderBg() {
+      const ctx = this.ctxBg;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.cBg.width, this.cBg.height);
+      this.applyTransform(ctx);
+      const sh = this.sheet;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, sh.canvasWidth, sh.canvasHeight);
+      const img = this.getActiveBgImage();
+      if (img) {
+        const ratio = Math.min(sh.canvasWidth / img.naturalWidth, sh.canvasHeight / img.naturalHeight);
+        const dw = img.naturalWidth * ratio, dh = img.naturalHeight * ratio;
+        ctx.drawImage(img, (sh.canvasWidth - dw) / 2, (sh.canvasHeight - dh) / 2, dw, dh);
+      }
+      ctx.strokeStyle = this.state.theme === "dark" ? "#334155" : "#94a3b8";
+      ctx.lineWidth = 2 / this.state.viewport.scale;
+      ctx.strokeRect(0, 0, sh.canvasWidth, sh.canvasHeight);
+    }
+
+    renderGrid() {
+      const ctx = this.ctxGrid;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.cGrid.width, this.cGrid.height);
+      if (!this.state.gridOn) return;
+      this.applyTransform(ctx);
+      const sh = this.sheet, g = this.state.gridSize;
+      ctx.strokeStyle = this.state.theme === "dark" ? "rgba(59, 130, 246, 0.22)" : "rgba(37, 99, 235, 0.16)";
+      ctx.lineWidth = 1 / this.state.viewport.scale;
+      ctx.beginPath();
+      for (let x = 0; x <= sh.canvasWidth; x += g) { ctx.moveTo(x, 0); ctx.lineTo(x, sh.canvasHeight); }
+      for (let y = 0; y <= sh.canvasHeight; y += g) { ctx.moveTo(0, y); ctx.lineTo(sh.canvasWidth, y); }
+      ctx.stroke();
+    }
+
+    renderDraw() {
+      const ctx = this.ctxDraw;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.cDraw.width, this.cDraw.height);
+      this.applyTransform(ctx);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, this.sheet.canvasWidth, this.sheet.canvasHeight);
+      ctx.clip();
+      this.sheet.objects.forEach(o => this.drawObject(ctx, o, o.id === this.state.selectedId, this.sheet.pxPerMm));
+      ctx.restore();
+    }
+
+    renderUi() {
+      const ctx = this.ctxUi;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.cUi.width, this.cUi.height);
+      this.applyTransform(ctx);
+
+      if (this.state.currentObj && this.state.currentObj.type !== "eraser") {
+        this.drawObject(ctx, this.state.currentObj, false, this.sheet.pxPerMm);
+      }
+      if (this.state.pendingDim) this.drawObject(ctx, this.state.pendingDim, true, this.sheet.pxPerMm);
+
+      if (this.state.polyPoints.length > 0) {
+        const pts = this.state.polyPoints;
+        ctx.strokeStyle = this.state.color;
+        ctx.lineWidth = this.state.lineWidth;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        if (this.state.crosshair) ctx.lineTo(this.state.crosshair.x, this.state.crosshair.y);
+        else if (this.state.precisionMode && this.state.cursor) ctx.lineTo(this.state.cursor.x, this.state.cursor.y);
+        ctx.stroke();
+        pts.forEach(p => {
+          ctx.fillStyle = "#fff"; ctx.strokeStyle = this.state.color; ctx.lineWidth = 2 / this.state.viewport.scale;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 6 / this.state.viewport.scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      }
+
+      if (this.state.tool === "eraser") {
+        const ec = this.state.precisionMode && this.state.cursor ? this.state.cursor : this.state.eraserCursor;
+        if (ec) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(ec.x, ec.y, this.state.eraserSize / 2, 0, Math.PI * 2);
+          ctx.fillStyle = this.state.eraserMode === "object" ? "rgba(245, 158, 11, 0.16)" : "rgba(239, 68, 68, 0.14)";
+          ctx.fill();
+          ctx.strokeStyle = this.state.eraserMode === "object" ? "#f59e0b" : "#ef4444";
+          ctx.lineWidth = 2 / this.state.viewport.scale;
+          if (this.state.eraserMode === "object") ctx.setLineDash([6 / this.state.viewport.scale, 4 / this.state.viewport.scale]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (this.state.snapIndicator) {
+        const sp = this.state.snapIndicator;
+        const s = this.state.viewport.scale;
+        const r = 8.5 / s;
+        const lw = 2.2 / s;
+        const meta = {
+          end:    { col: "#10b981", fill: "rgba(16,185,129,0.22)", label: "끝점" },
+          mid:    { col: "#f59e0b", fill: "rgba(245,158,11,0.22)", label: "중간" },
+          center: { col: "#06b6d4", fill: "rgba(6,182,212,0.22)",  label: "중심" },
+          near:   { col: "#a855f7", fill: "rgba(168,85,247,0.22)", label: "선위" },
+          grid:   { col: "#3b82f6", fill: "rgba(59,130,246,0.26)", label: "" }
+        }[sp.type] || { col: "#14b8a6", fill: "rgba(20,184,166,0.24)", label: "" };
+        ctx.save();
+        ctx.strokeStyle = meta.col; ctx.fillStyle = meta.fill; ctx.lineWidth = lw;
+        ctx.beginPath();
+        if (sp.type === "end") {
+          ctx.rect(sp.x - r, sp.y - r, r * 2, r * 2);
+          ctx.fill(); ctx.stroke();
+        } else if (sp.type === "mid") {
+          ctx.moveTo(sp.x, sp.y - r * 1.15);
+          ctx.lineTo(sp.x + r * 1.1, sp.y + r * 0.85);
+          ctx.lineTo(sp.x - r * 1.1, sp.y + r * 0.85);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (sp.type === "center") {
+          ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(sp.x - r * 1.35, sp.y); ctx.lineTo(sp.x + r * 1.35, sp.y);
+          ctx.moveTo(sp.x, sp.y - r * 1.35); ctx.lineTo(sp.x, sp.y + r * 1.35);
+          ctx.stroke();
+        } else if (sp.type === "near") {
+          ctx.moveTo(sp.x, sp.y - r * 1.15);
+          ctx.lineTo(sp.x + r * 1.15, sp.y);
+          ctx.lineTo(sp.x, sp.y + r * 1.15);
+          ctx.lineTo(sp.x - r * 1.15, sp.y);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+          ctx.arc(sp.x, sp.y, 4.5 / s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        if (meta.label) {
+          ctx.font = `700 ${11 / s}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+          const tw = ctx.measureText(meta.label).width;
+          const px = 5 / s, py = 3 / s;
+          const bx = sp.x + 12 / s, by = sp.y - 22 / s;
+          const bw = tw + px * 2, bh = 16 / s;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+          ctx.strokeStyle = meta.col; ctx.lineWidth = 1.4 / s;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, bw, bh, 4 / s);
+          else ctx.rect(bx, by, bw, bh);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ffffff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(meta.label, bx + px, by + bh / 2 + 0.5 / s);
+        }
+        ctx.restore();
+      }
+
+      if (this.state.precisionMode && this.state.cursor) {
+        const anchor = (this.state.currentObj && ["line", "dim", "curve"].includes(this.state.currentObj.type)) ? { x: this.state.currentObj.x1, y: this.state.currentObj.y1 } : null;
+        const p = this.shouldSnapTool(this.state.tool) ? this.snapWorldPoint(this.state.cursor.x, this.state.cursor.y, anchor) : { x: this.state.cursor.x, y: this.state.cursor.y, indicator: null };
+        const vp = this.state.viewport, r = 22 / vp.scale;
+        ctx.save();
+        ctx.strokeStyle = "#14b8a6"; ctx.lineWidth = 2.2 / vp.scale;
+        ctx.beginPath(); ctx.moveTo(p.x - r, p.y); ctx.lineTo(p.x + r, p.y); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x, p.y + r); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        if (this.state.loupeOn && this.state.trackpad) this.drawLoupe(ctx, p.x * vp.scale + vp.x, p.y * vp.scale + vp.y);
+      }
+
+      if (this.state.crosshair) {
+        const { x, y, sx, sy } = this.state.crosshair;
+        const r = 20 / this.state.viewport.scale;
+        ctx.save();
+        ctx.strokeStyle = "#06b6d4"; ctx.lineWidth = 2 / this.state.viewport.scale;
+        ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+        ctx.restore();
+        if (this.state.loupeOn && (this.state.isDrawing || this.state.tool === "fillPoly" || this.state.tool === "pin")) this.drawLoupe(ctx, sx, sy);
+      }
+    }
+
+    drawLoupe(ctx, targetSx, targetSy) {
+      const radius = 48, zoom = 2.2;
+      const lx = clamp(targetSx, radius + 12, this.viewW - radius - 12);
+      const ly = targetSy > radius * 2 + 80 ? targetSy - radius - 34 : targetSy + radius + 54;
+      ctx.save();
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.beginPath(); ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = "#0c1220"; ctx.fillRect(lx - radius, ly - radius, radius * 2, radius * 2);
+      const srcSize = (radius * 2) / zoom;
+      [this.cBg, this.cGrid, this.cDraw].forEach(layer => {
+        ctx.drawImage(layer, (targetSx - srcSize / 2) * this.dpr, (targetSy - srcSize / 2) * this.dpr, srcSize * this.dpr, srcSize * this.dpr, lx - radius, ly - radius, radius * 2, radius * 2);
+      });
+      ctx.strokeStyle = "#14b8a6"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(lx - 11, ly); ctx.lineTo(lx + 11, ly); ctx.moveTo(lx, ly - 11); ctx.lineTo(lx, ly + 11); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = "#14b8a6"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(lx, ly, radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    hexToRgba(hex, alpha) {
+      const h = (hex || "#3b82f6").replace("#", "");
+      if (h.length !== 6) return `rgba(59,130,246,${alpha})`;
+      return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${alpha})`;
+    }
+
+    getFontScale() {
+      return clamp(Number(this.state && this.state.fontScale) || 1.0, 0.7, 2.4);
+    }
+
+    getPinRadius() {
+      const fs = this.getFontScale();
+      return clamp(Math.round(18 * (1 + (fs - 1) * 0.52)), 15, 34);
+    }
+
+    drawTag(ctx, x, y, text, borderCol = "#14b8a6") {
+      const fs = this.getFontScale();
+      const fontPx = Math.round(13 * fs * 10) / 10;
+      const padX = Math.round(7 * clamp(fs, 0.85, 2.0));
+      const h = Math.round(22 * fs);
+      const rad = Math.round(6 * clamp(fs, 0.85, 1.8));
+      ctx.save();
+      ctx.font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+      const w = ctx.measureText(text).width + padX * 2;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = clamp(1.5 * Math.sqrt(fs), 1.3, 2.4);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(x - w / 2, y - h / 2, w, h, rad);
+      else ctx.rect(x - w / 2, y - h / 2, w, h);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, x, y + 0.5);
+      ctx.restore();
+    }
+
+    drawObject(ctx, obj, isSelected, pxPerMm) {
+      ctx.save();
+      ctx.strokeStyle = isSelected ? "#06b6d4" : obj.color;
+      ctx.fillStyle = obj.color;
+      ctx.lineWidth = isSelected ? (obj.lineWidth || 4) + 2 : (obj.lineWidth || 4);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+      if (obj.type === "pen" || obj.type === "eraser") {
+        if (obj.type === "eraser") {
+          ctx.globalCompositeOperation = "destination-out";
+          ctx.lineWidth = Number.isFinite(obj.eraserSize) ? obj.eraserSize : 32;
+        }
+        if (obj.points && obj.points.length) {
+          ctx.beginPath();
+          obj.points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.stroke();
+        }
+      } else if (obj.type === "line") {
+        ctx.beginPath(); ctx.moveTo(obj.x1, obj.y1); ctx.lineTo(obj.x2, obj.y2); ctx.stroke();
+        if (Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) > 26) {
+          const deg = ((Math.atan2(obj.y2 - obj.y1, obj.x2 - obj.x1) * 180) / Math.PI + 360) % 180;
+          const angStr = this.state.showAngle ? `${deg.toFixed(deg % 1 === 0 ? 0 : 1)}°` : "";
+          const lenStr = (this.state.showDimLabel && pxPerMm) ? formatMm(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1) / pxPerMm) : "";
+          const tag = (lenStr && angStr) ? `${lenStr} · ${angStr}` : (lenStr || angStr);
+          if (tag) {
+            const tagOffset = Math.round(18 + (this.getFontScale() - 1) * 10);
+            this.drawTag(ctx, (obj.x1 + obj.x2) / 2, (obj.y1 + obj.y2) / 2 - tagOffset, tag, isSelected ? "#06b6d4" : obj.color);
+          }
+        }
+      } else if (obj.type === "curve") {
+        const mx = (obj.x1 + obj.x2) / 2, my = (obj.y1 + obj.y2) / 2;
+        ctx.beginPath(); ctx.moveTo(obj.x1, obj.y1);
+        ctx.quadraticCurveTo(mx - (obj.y2 - obj.y1) * 0.35, my + (obj.x2 - obj.x1) * 0.35, obj.x2, obj.y2);
+        ctx.stroke();
+      } else if (obj.type === "rect" || obj.type === "fillRect") {
+        const x = Math.min(obj.x1, obj.x2), y = Math.min(obj.y1, obj.y2);
+        const w = Math.abs(obj.x2 - obj.x1), h = Math.abs(obj.y2 - obj.y1);
+        if (obj.type === "fillRect") { ctx.fillStyle = this.hexToRgba(obj.color, 0.28); ctx.fillRect(x, y, w, h); }
+        ctx.strokeRect(x, y, w, h);
+        if (this.state.showArea && pxPerMm && w > 30 && h > 30) {
+          const m2 = (w / pxPerMm / 1000) * (h / pxPerMm / 1000);
+          const pyeong = m2 / PYEONG_DIV;
+          this.drawTag(ctx, x + w / 2, y + h / 2, `${m2.toFixed(2)}㎡ (${pyeong.toFixed(1)}평)`, "#14b8a6");
+        }
+      } else if (obj.type === "circle") {
+        ctx.beginPath(); ctx.arc(obj.x1, obj.y1, Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1), 0, Math.PI * 2); ctx.stroke();
+      } else if (obj.type === "fillPoly") {
+        ctx.fillStyle = this.hexToRgba(obj.color, 0.28);
+        ctx.beginPath();
+        obj.points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (this.state.showArea && pxPerMm && obj.points.length >= 3) {
+          const areaPx = polygonAreaPx(obj.points);
+          const m2 = areaPx / (pxPerMm * pxPerMm * 1e6);
+          const cx = obj.points.reduce((a, p) => a + p.x, 0) / obj.points.length;
+          const cy = obj.points.reduce((a, p) => a + p.y, 0) / obj.points.length;
+          this.drawTag(ctx, cx, cy, `${m2.toFixed(2)}㎡ (${(m2 / PYEONG_DIV).toFixed(1)}평)`, "#14b8a6");
+        }
+      } else if (obj.type === "dim") {
+        this.drawDimension(ctx, obj, isSelected, pxPerMm);
+      } else if (obj.type === "pin") {
+        this.drawPin(ctx, obj, isSelected);
+      } else if (obj.type === "stamp") {
+        this.drawStamp(ctx, obj, isSelected);
+      }
+      ctx.restore();
+    }
+
+    drawStamp(ctx, obj, isSelected) {
+      const s = obj.size || 64;
+      const half = s / 2;
+      const col = isSelected ? "#06b6d4" : (obj.color || "#0f172a");
+      ctx.save();
+      ctx.translate(obj.x, obj.y);
+      ctx.rotate(((obj.rot || 0) * Math.PI) / 180);
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = isSelected ? 4 : 3;
+
+      if (isSelected) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(6, 182, 212, 0.7)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(-half - 6, -half - 6, s + 12, s + 12);
+        ctx.restore();
+      }
+
+      if (obj.stamp === "door") {
+        ctx.beginPath(); ctx.moveTo(-half, half); ctx.lineTo(-half, -half); ctx.moveTo(-half, half); ctx.lineTo(half, half); ctx.stroke();
+        ctx.save(); ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.arc(-half, half, s, -Math.PI / 2, 0); ctx.stroke(); ctx.restore();
+      } else if (obj.stamp === "slideDoor") {
+        ctx.beginPath();
+        ctx.moveTo(-half, -half * 0.25); ctx.lineTo(half * 0.2, -half * 0.25);
+        ctx.moveTo(-half * 0.2, half * 0.25); ctx.lineTo(half, half * 0.25);
+        ctx.moveTo(-half, -half * 0.55); ctx.lineTo(-half, half * 0.55);
+        ctx.moveTo(half, -half * 0.55); ctx.lineTo(half, half * 0.55);
+        ctx.stroke();
+      } else if (obj.stamp === "window") {
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fillRect(-half, -s * 0.22, s, s * 0.44);
+        ctx.strokeRect(-half, -s * 0.22, s, s * 0.44);
+        ctx.beginPath(); ctx.moveTo(-half, 0); ctx.lineTo(half, 0); ctx.moveTo(-s * 0.16, -s * 0.22); ctx.lineTo(-s * 0.16, s * 0.22); ctx.moveTo(s * 0.16, -s * 0.22); ctx.lineTo(s * 0.16, s * 0.22); ctx.stroke();
+      } else if (obj.stamp === "outlet") {
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.beginPath(); ctx.arc(0, 0, half * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-half * 0.24, -half * 0.28); ctx.lineTo(-half * 0.24, half * 0.28); ctx.moveTo(half * 0.24, -half * 0.28); ctx.lineTo(half * 0.24, half * 0.28); ctx.stroke();
+      } else if (obj.stamp === "drain") {
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.fillRect(-half * 0.7, -half * 0.7, s * 0.7, s * 0.7);
+        ctx.strokeRect(-half * 0.7, -half * 0.7, s * 0.7, s * 0.7);
+        ctx.beginPath(); ctx.arc(0, 0, half * 0.34, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-half * 0.7, -half * 0.7); ctx.lineTo(-half * 0.25, -half * 0.25); ctx.moveTo(half * 0.7, -half * 0.7); ctx.lineTo(half * 0.25, -half * 0.25); ctx.moveTo(-half * 0.7, half * 0.7); ctx.lineTo(-half * 0.25, half * 0.25); ctx.moveTo(half * 0.7, half * 0.7); ctx.lineTo(half * 0.25, half * 0.25); ctx.stroke();
+      } else if (obj.stamp === "wall") {
+        ctx.fillStyle = this.hexToRgba(col, 0.14);
+        ctx.fillRect(-half, -s * 0.28, s, s * 0.56);
+        ctx.strokeRect(-half, -s * 0.28, s, s * 0.56);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = -half; x < half; x += s * 0.22) {
+          ctx.moveTo(x, s * 0.28);
+          ctx.lineTo(Math.min(half, x + s * 0.28), -s * 0.28);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    getPinMemoBox(ctx, obj) {
+      if (!this.state.showPinMemo) return null;
+      const memo = this.sheet.memos.find(m => m.num === obj.num);
+      const raw = memo && memo.text ? memo.text.trim() : "";
+      if (!raw) return null;
+      const fs = this.getFontScale();
+      const r = this.getPinRadius();
+      const mFont = Math.round(14.5 * fs * 10) / 10;
+      const maxWrapW = Math.round(210 * Math.max(1, fs * 0.9));
+      const padX = Math.round(11 * clamp(fs, 0.85, 1.55));
+      const padY = Math.round(7 * clamp(fs, 0.85, 1.55));
+      const lh = Math.round(20 * fs);
+      const gap = Math.round(9 * clamp(fs, 0.85, 1.4));
+      ctx.save();
+      ctx.font = `600 ${mFont}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+      const lines = this.wrapLines(ctx, raw, maxWrapW);
+      let textW = 0;
+      lines.forEach(l => { textW = Math.max(textW, ctx.measureText(l).width); });
+      ctx.restore();
+      const bw = textW + padX * 2;
+      const bh = lines.length * lh + padY * 2;
+      const leftSide = this.hasLeader(obj) && obj.x < obj.ax;
+      const bx = leftSide ? (obj.x - r - gap - bw) : (obj.x + r + gap);
+      const by = obj.y - bh / 2;
+      return { bx, by, bw, bh, lines, mFont, lh, padX, padY };
+    }
+
+    drawPin(ctx, obj, isSelected) {
+      const fs = this.getFontScale();
+      const r = this.getPinRadius();
+      const numFont = Math.round(16 * (r / 18));
+      const strokeCol = isSelected ? "#06b6d4" : obj.color;
+      if (this.hasLeader(obj)) {
+        const ang = Math.atan2(obj.y - obj.ay, obj.x - obj.ax), head = Math.round(13 * clamp(fs, 0.9, 1.4));
+        ctx.beginPath(); ctx.moveTo(obj.ax, obj.ay); ctx.lineTo(obj.x, obj.y);
+        ctx.strokeStyle = "rgba(255,255,255,0.88)"; ctx.lineWidth = isSelected ? 7 : 5.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(obj.ax, obj.ay); ctx.lineTo(obj.x, obj.y);
+        ctx.strokeStyle = strokeCol; ctx.lineWidth = isSelected ? 4 : 2.8; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(obj.ax, obj.ay);
+        ctx.lineTo(obj.ax + head * Math.cos(ang - 0.42), obj.ay + head * Math.sin(ang - 0.42));
+        ctx.lineTo(obj.ax + head * Math.cos(ang + 0.42), obj.ay + head * Math.sin(ang + 0.42));
+        ctx.closePath(); ctx.fillStyle = strokeCol; ctx.fill();
+        if (isSelected) {
+          ctx.beginPath(); ctx.arc(obj.ax, obj.ay, 8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(6, 182, 212, 0.26)"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = "#06b6d4"; ctx.stroke();
+        }
+      }
+      ctx.beginPath(); ctx.arc(obj.x, obj.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = obj.color; ctx.fill();
+      ctx.lineWidth = isSelected ? 4.5 : 2.8;
+      ctx.strokeStyle = isSelected ? "#06b6d4" : "#ffffff"; ctx.stroke();
+      ctx.fillStyle = obj.color === "#ffffff" ? "#0f172a" : "#ffffff";
+      ctx.font = `700 ${numFont}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(obj.num), obj.x, obj.y + 1);
+
+      const box = this.getPinMemoBox(ctx, obj);
+      if (box) {
+        ctx.save();
+        ctx.font = `600 ${box.mFont}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = isSelected ? "#06b6d4" : obj.color;
+        ctx.lineWidth = clamp(1.8 * Math.sqrt(fs), 1.5, 2.6);
+        ctx.beginPath();
+        const rad = Math.round(8 * clamp(fs, 0.85, 1.5));
+        if (typeof ctx.roundRect === "function") ctx.roundRect(box.bx, box.by, box.bw, box.bh, rad);
+        else ctx.rect(box.bx, box.by, box.bw, box.bh);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        box.lines.forEach((l, i) => ctx.fillText(l, box.bx + box.padX, box.by + box.padY + box.lh * i + box.lh / 2));
+        ctx.restore();
+      }
+    }
+
+    drawDimension(ctx, obj, isSelected, pxPerMm) {
+      const { x1, y1, x2, y2, color, lineWidth, text } = obj;
+      const strokeCol = isSelected ? "#06b6d4" : color;
+      const angle = Math.atan2(y2 - y1, x2 - x1), perp = angle + Math.PI / 2, ext = 13, head = 11;
+      ctx.strokeStyle = strokeCol; ctx.fillStyle = strokeCol;
+      ctx.lineWidth = isSelected ? lineWidth + 1.5 : lineWidth;
+      ctx.beginPath();
+      ctx.moveTo(x1 - Math.cos(perp) * ext, y1 - Math.sin(perp) * ext); ctx.lineTo(x1 + Math.cos(perp) * ext, y1 + Math.sin(perp) * ext);
+      ctx.moveTo(x2 - Math.cos(perp) * ext, y2 - Math.sin(perp) * ext); ctx.lineTo(x2 + Math.cos(perp) * ext, y2 + Math.sin(perp) * ext);
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      const arrow = (px, py, dir) => {
+        ctx.beginPath(); ctx.moveTo(px, py);
+        ctx.lineTo(px - head * Math.cos(dir - 0.35), py - head * Math.sin(dir - 0.35));
+        ctx.lineTo(px - head * Math.cos(dir + 0.35), py - head * Math.sin(dir + 0.35));
+        ctx.closePath(); ctx.fill();
+      };
+      arrow(x1, y1, angle + Math.PI); arrow(x2, y2, angle);
+      const disp = this.state.showDimLabel ? (text || (pxPerMm ? formatMm(Math.hypot(x2 - x1, y2 - y1) / pxPerMm) : "")) : "";
+      const deg = ((angle * 180) / Math.PI + 360) % 180;
+      const angStr = this.state.showAngle ? `${deg.toFixed(0)}°` : "";
+      const label = (disp && angStr) ? `${disp} (${angStr})` : (disp || angStr);
+      if (label) {
+        this.drawTag(ctx, (x1 + x2) / 2, (y1 + y2) / 2, label, strokeCol);
+      }
+    }
+
+    /* ==================== 사진 / 삼성 노트 / PNG / HTML ==================== */
+    loadCompressedImage(file) {
+      if (!file.type.startsWith("image/")) { this.showToast("이미지 파일만 가능해", true); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (w > MAX_IMG_SIDE || h > MAX_IMG_SIDE) {
+          const r = Math.min(MAX_IMG_SIDE / w, MAX_IMG_SIDE / h);
+          w = Math.round(w * r); h = Math.round(h * r);
+        }
+        const off = document.createElement("canvas");
+        off.width = w; off.height = h;
+        off.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const dataUrl = off.toDataURL("image/jpeg", 0.84);
+        const sh = this.sheet;
+        sh.bgDataUrl = dataUrl; sh.canvasWidth = w; sh.canvasHeight = h;
+        const finalImg = new Image();
+        finalImg.onload = () => {
+          this.bgCache.set(sh.id, finalImg);
+          this.fitViewport(); this.renderAll(); this.scheduleAutoSave();
+          this.showToast(`배경 사진 로드 (${w}×${h})`);
+        };
+        finalImg.src = dataUrl;
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); this.showToast("사진을 읽지 못했어", true); };
+      img.src = url;
+    }
+
+    getFormattedTimestamp() {
+      const d = new Date(), p = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    wrapLines(ctx, text, maxW) {
+      const chars = String(text || "").split(""), lines = [];
+      let cur = "";
+      for (const ch of chars) {
+        if (ctx.measureText(cur + ch).width > maxW && cur.length > 0) { lines.push(cur); cur = ch; }
+        else cur += ch;
+      }
+      if (cur) lines.push(cur);
+      return lines.length ? lines : [""];
+    }
+
+    formatMemoForNotes() {
+      const site = this.state.siteName.trim() || "현장미지정";
+      const lines = [`[${site} · ${this.sheet.name}] 실측 메모`, `일시: ${this.getFormattedTimestamp()}`];
+      const valid = this.sheet.memos.filter(m => m.text.trim() !== "");
+      if (valid.length) { lines.push(""); valid.forEach(m => lines.push(`#${m.num} ${m.text.trim()}`)); }
+      else lines.push("", "(등록된 핀 메모 없음)");
+      return lines.join("\n");
+    }
+
+    async copyPlainText(text, okMsg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+        else { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+        this.showToast(okMsg || "복사 완료");
+      } catch (_) { this.showToast("복사에 실패했어", true); }
+    }
+
+    async copyMemoText() { await this.copyPlainText(this.formatMemoForNotes(), "삼성 노트용 메모 복사됨"); }
+
+    async copyImageClipboard() {
+      const res = await this.exportData();
+      try {
+        if (navigator.clipboard && window.ClipboardItem && res.blob) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": res.blob })]);
+          this.showToast("스케치 이미지가 복사됐어");
+          return;
+        }
+      } catch (_) {}
+      this.triggerDownload(res.dataUrl, `${res.siteName}_${res.sheetName}.png`, "png");
+      this.showToast("이미지 복사가 제한돼 PNG 저장으로 열었어", true);
+    }
+
+    async shareToSamsungNotes() {
+      const res = await this.exportData();
+      const memoText = this.formatMemoForNotes();
+      const filename = `${res.siteName}_${res.sheetName}_${res.timestamp.replace(/[: ]/g, "-")}.png`;
+      try {
+        if (navigator.share) {
+          const file = res.blob ? new File([res.blob], filename, { type: "image/png" }) : null;
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: `${res.siteName} · ${res.sheetName}`, text: memoText, files: [file] });
+            return;
+          }
+          await navigator.share({ title: `${res.siteName} 실측 메모`, text: memoText });
+          return;
+        }
+      } catch (err) { if (err && err.name === "AbortError") return; }
+      await this.copyPlainText(memoText, "공유 미지원 → PNG 저장 & 메모 복사");
+      this.triggerDownload(res.dataUrl, filename, "png");
+    }
+
+    computeObjectBounds(ctx, o) {
+      if (!o || o.type === "eraser") return null;
+      const lw = (o.lineWidth || 4) + 6;
+      const fs = this.getFontScale();
+      const tagPad = Math.round(28 * fs);
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const add = (x, y, p = 0) => {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (x - p < minX) minX = x - p;
+        if (y - p < minY) minY = y - p;
+        if (x + p > maxX) maxX = x + p;
+        if (y + p > maxY) maxY = y + p;
+      };
+      if (o.type === "pen" || o.type === "fillPoly") {
+        (o.points || []).forEach(p => add(p.x, p.y, lw));
+        if (o.type === "fillPoly" && this.state.showArea && this.sheet.pxPerMm) {
+          add((minX + maxX) / 2, (minY + maxY) / 2, tagPad);
+        }
+      } else if (o.type === "circle") {
+        const r = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) + lw;
+        add(o.x1 - r, o.y1 - r); add(o.x1 + r, o.y1 + r);
+      } else if (o.type === "stamp") {
+        const half = (o.size || 64) * 0.68;
+        add(o.x - half, o.y - half); add(o.x + half, o.y + half);
+      } else if (o.type === "pin") {
+        const r = this.getPinRadius() + 8;
+        add(o.x - r, o.y - r); add(o.x + r, o.y + r);
+        if (this.hasLeader(o)) add(o.ax, o.ay, 12);
+        const box = this.getPinMemoBox(ctx, o);
+        if (box) { add(box.bx, box.by, 6); add(box.bx + box.bw, box.by + box.bh, 6); }
+      } else if (o.type === "line" || o.type === "dim" || o.type === "curve") {
+        add(o.x1, o.y1, lw + 12); add(o.x2, o.y2, lw + 12);
+        if (o.type === "curve") {
+          const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2;
+          add(mx - (o.y2 - o.y1) * 0.35, my + (o.x2 - o.x1) * 0.35, lw);
+        }
+        const showDimTag = (o.type === "dim" && (this.state.showDimLabel || this.state.showAngle)) || (o.type === "line" && ((this.state.showDimLabel && this.sheet.pxPerMm) || this.state.showAngle));
+        if (showDimTag) {
+          const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2;
+          add(mx, my - Math.round(18 + (fs - 1) * 10), Math.max(tagPad, 64 * fs));
+        }
+      } else {
+        add(o.x1, o.y1, lw); add(o.x2, o.y2, lw);
+      }
+      return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+    }
+
+    async exportData() {
+      const sh = this.sheet;
+      const bg = this.getActiveBgImage();
+      const mCtx = document.createElement("canvas").getContext("2d");
+      let imgRect = null;
+      if (bg && bg.naturalWidth > 0 && bg.naturalHeight > 0) {
+        const r = Math.min(sh.canvasWidth / bg.naturalWidth, sh.canvasHeight / bg.naturalHeight);
+        const dw = bg.naturalWidth * r, dh = bg.naturalHeight * r;
+        imgRect = { x: (sh.canvasWidth - dw) / 2, y: (sh.canvasHeight - dh) / 2, w: dw, h: dh };
+      }
+
+      let objMinX = Infinity, objMinY = Infinity, objMaxX = -Infinity, objMaxY = -Infinity;
+      sh.objects.forEach(o => {
+        const b = this.computeObjectBounds(mCtx, o);
+        if (!b) return;
+        objMinX = Math.min(objMinX, b.minX); objMinY = Math.min(objMinY, b.minY);
+        objMaxX = Math.max(objMaxX, b.maxX); objMaxY = Math.max(objMaxY, b.maxY);
+      });
+      const hasObjs = Number.isFinite(objMinX);
+
+      let cropX = 0, cropY = 0, cropW = sh.canvasWidth, cropH = sh.canvasHeight;
+      if (imgRect) {
+        cropX = imgRect.x; cropY = imgRect.y;
+        cropW = imgRect.w; cropH = imgRect.h;
+        if (hasObjs) {
+          const expPad = 14;
+          const minX = Math.min(cropX, objMinX - expPad);
+          const minY = Math.min(cropY, objMinY - expPad);
+          const maxX = Math.max(cropX + cropW, objMaxX + expPad);
+          const maxY = Math.max(cropY + cropH, objMaxY + expPad);
+          cropX = minX; cropY = minY; cropW = maxX - minX; cropH = maxY - minY;
+        }
+      } else if (hasObjs) {
+        const whitePad = 36;
+        let minX = objMinX - whitePad, minY = objMinY - whitePad;
+        let maxX = objMaxX + whitePad, maxY = objMaxY + whitePad;
+        const minW = 360, minH = 240;
+        if (maxX - minX < minW) { const cx = (minX + maxX) / 2; minX = cx - minW / 2; maxX = cx + minW / 2; }
+        if (maxY - minY < minH) { const cy = (minY + maxY) / 2; minY = cy - minH / 2; maxY = cy + minH / 2; }
+        cropX = minX; cropY = minY; cropW = maxX - minX; cropH = maxY - minY;
+      }
+      const w = Math.max(1, Math.round(cropW));
+      const h = Math.max(1, Math.round(cropH));
+
+      const fs = this.getFontScale();
+      const tScale = clamp(1 + (fs - 1) * 0.55, 0.85, 1.65);
+      const validMemos = sh.memos.filter(m => m.text.trim() !== "");
+      const padX = Math.round(Math.min(24, w * 0.04));
+      const col1W = Math.round(clamp(92 * tScale, 68, w * 0.25));
+      const tableW = Math.max(120, w - padX * 2);
+      const headerH = validMemos.length ? Math.round(50 * tScale) : 0;
+      const tblFont = Math.round(18 * tScale);
+      const lh = Math.round(26 * tScale);
+      mCtx.font = `${tblFont}px sans-serif`;
+      const rows = validMemos.map(m => {
+        const lines = this.wrapLines(mCtx, m.text, Math.max(80, tableW - col1W - 36));
+        return { num: m.num, lines, rowH: Math.max(Math.round(46 * tScale), lines.length * lh + Math.round(18 * tScale)) };
+      });
+      const extraH = validMemos.length ? headerH + rows.reduce((a, r) => a + r.rowH, 0) + Math.round(28 * tScale) : 0;
+
+      const off = document.createElement("canvas"); off.width = w; off.height = h + extraH;
+      const ctx = off.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h + extraH);
+      if (imgRect) {
+        ctx.drawImage(bg, imgRect.x - cropX, imgRect.y - cropY, imgRect.w, imgRect.h);
+      }
+      const dOff = document.createElement("canvas"); dOff.width = w; dOff.height = h;
+      const dCtx = dOff.getContext("2d");
+      dCtx.save();
+      dCtx.translate(-cropX, -cropY);
+      sh.objects.forEach(o => this.drawObject(dCtx, o, false, sh.pxPerMm));
+      dCtx.restore();
+      ctx.drawImage(dOff, 0, 0);
+
+      const timestamp = this.getFormattedTimestamp();
+      const siteName = (this.state.siteName.trim() || "현장미지정").replace(/[\\/:*?"<>|]/g, "_");
+      const sheetName = (sh.name.trim() || "시트1").replace(/[\\/:*?"<>|]/g, "_");
+      const wmText = `${siteName} · ${sheetName} | ${timestamp}`;
+      let wmFont = Math.round(19 * tScale);
+      ctx.font = `700 ${wmFont}px sans-serif`;
+      const maxWmW = Math.max(120, w - 32);
+      while (wmFont > 11 && ctx.measureText(wmText).width + 26 > maxWmW) {
+        wmFont -= 1;
+        ctx.font = `700 ${wmFont}px sans-serif`;
+      }
+      const wmPad = Math.round(clamp(15 * tScale, 10, 22));
+      const wmW = Math.min(w - 16, ctx.measureText(wmText).width + wmPad * 2);
+      const wmH = Math.round(wmFont * 2.05);
+      const wmX = Math.max(8, w - wmW - 14);
+      const wmY = Math.max(8, h - wmH - 14);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)"; ctx.fillRect(wmX, wmY, wmW, wmH);
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(wmText, wmX + wmPad, wmY + wmH / 2 + 1);
+
+      if (rows.length) {
+        let curY = h + Math.round(14 * tScale);
+        ctx.fillStyle = "#111a2c"; ctx.fillRect(padX, curY, tableW, headerH);
+        ctx.fillStyle = "#ffffff"; ctx.font = `700 ${tblFont}px sans-serif`; ctx.textAlign = "center";
+        ctx.fillText("번호", padX + col1W / 2, curY + headerH / 2 + 1);
+        ctx.textAlign = "left"; ctx.fillText("현장 핀 메모 내용", padX + col1W + 18, curY + headerH / 2 + 1);
+        curY += headerH;
+        rows.forEach((r, idx) => {
+          ctx.fillStyle = idx % 2 === 0 ? "#f8fafc" : "#f1f5f9"; ctx.fillRect(padX, curY, tableW, r.rowH);
+          ctx.strokeStyle = "#cbd5e1"; ctx.strokeRect(padX, curY, tableW, r.rowH);
+          ctx.beginPath(); ctx.moveTo(padX + col1W, curY); ctx.lineTo(padX + col1W, curY + r.rowH); ctx.stroke();
+          ctx.fillStyle = "#0f172a"; ctx.font = `700 ${tblFont}px sans-serif`; ctx.textAlign = "center";
+          ctx.fillText(`#${r.num}`, padX + col1W / 2, curY + r.rowH / 2 + 1);
+          ctx.font = `${tblFont}px sans-serif`; ctx.textAlign = "left";
+          const sy = curY + (r.rowH - (r.lines.length - 1) * lh) / 2;
+          r.lines.forEach((l, li) => ctx.fillText(l, padX + col1W + 18, sy + li * lh));
+          curY += r.rowH;
+        });
+      }
+      const dataUrl = off.toDataURL("image/png");
+      const blob = await new Promise(res => off.toBlob(res, "image/png"));
+      return { blob, dataUrl, siteName, sheetName, timestamp, width: w, height: h + extraH };
+    }
+
+    exportHtml() {
+      const payload = this.buildPayload(true);
+      const clone = document.documentElement.cloneNode(true);
+      const old = clone.querySelector("#fs-saved-state"); if (old) old.remove();
+      clone.querySelectorAll(".fs-modal-backdrop").forEach(m => m.classList.remove("show"));
+      clone.querySelectorAll(".fs-drawer").forEach(d => d.classList.remove("open"));
+      const bd = clone.querySelector("#fs-backdrop"); if (bd) bd.classList.remove("show");
+      const sc = document.createElement("script");
+      sc.id = "fs-saved-state"; sc.type = "application/json";
+      sc.textContent = JSON.stringify(payload).replace(/<\/script>/gi, "<\\/script>");
+      clone.querySelector("body").appendChild(sc);
+      const htmlContent = "<!DOCTYPE html>\n" + clone.outerHTML;
+      const dataUrl = "data:text/html;charset=utf-8," + encodeURIComponent(htmlContent);
+      const site = (this.state.siteName.trim() || "현장미지정").replace(/[\\/:*?"<>|]/g, "_");
+      this.triggerDownload(dataUrl, `${site}_전체시트_${this.getFormattedTimestamp().replace(/[: ]/g, "-")}.html`, "html", htmlContent);
+    }
+
+    triggerDownload(dataUrl, filename, type, rawText = "") {
+      const a = document.createElement("a"); a.href = dataUrl; a.download = filename; a.style.display = "none";
+      document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
+      document.getElementById("fs-save-link").href = dataUrl;
+      document.getElementById("fs-save-link").download = filename;
+      const prev = document.getElementById("fs-save-preview");
+      const prevBox = document.getElementById("fs-save-preview-box");
+      const code = document.getElementById("fs-save-code");
+      const copy = document.getElementById("fs-save-copy");
+      if (type === "png") {
+        document.getElementById("fs-save-title").textContent = "PNG 이미지 저장";
+        document.getElementById("fs-save-desc").textContent = "자동 저장이 안 되면 [직접 다운로드] 또는 이미지를 길게 눌러 저장해 줘.";
+        prev.src = dataUrl; if (prevBox) prevBox.style.display = "flex"; code.style.display = "none"; copy.style.display = "none";
+      } else {
+        document.getElementById("fs-save-title").textContent = "HTML 프로젝트 저장 (전체 시트)";
+        document.getElementById("fs-save-desc").textContent = "다시 열면 모든 시트·기호·축척·메모·사진이 그대로 복원돼.";
+        if (prevBox) prevBox.style.display = "none"; code.value = rawText; code.style.display = "block"; copy.style.display = "inline-flex";
+      }
+      document.getElementById("fs-save-modal").classList.add("show");
+    }
+
+    showToast(msg, isError) {
+      const t = document.getElementById("fs-toast");
+      t.textContent = msg;
+      t.classList.toggle("err", Boolean(isError));
+      t.classList.add("show");
+      clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => t.classList.remove("show"), 2300);
+    }
+  }
+
+  function boot() {
+    const root = document.getElementById("app");
+    if (root && !window.FieldSketch) window.FieldSketch = new FieldSketchApp(root);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+<script id="fs-saved-state" type="application/json">{"schemaVersion":4,"siteName":"현장 A-101","fontScale":1.0,"snapEnd":true,"snapMid":true,"snapNear":true,"snapGrid":true,"showDimLabel":true,"showAngle":true,"showArea":true,"sheets":[{"id":"sh_init","name":"시트 1","canvasWidth":1600,"canvasHeight":1200,"bgDataUrl":null,"pxPerMm":null,"objects":[],"memos":[]}]}</script>
+</body>
+</html>
