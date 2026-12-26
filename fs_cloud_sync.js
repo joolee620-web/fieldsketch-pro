@@ -1,4 +1,4 @@
-/* FieldSketch Pro PWA v1.2.0 — Optional Supabase Cloud Sync & Offline Queue */
+/* FieldSketch Pro PWA v1.2.1 — Optional Supabase Cloud Sync & Offline Queue */
 (function (global) {
   "use strict";
 
@@ -28,6 +28,27 @@
     const space = safeSegment(meta && meta.space, "공간미지정");
     const note = safeSegment(meta && meta.instruction, "실측스케치");
     return ymd + "_" + site + "_" + trade + "_" + space + "_" + note + ".fieldsketch.json";
+  }
+
+  function buildStoragePath(ownerId, workDate, itemId, ext) {
+    const safeOwner = String(ownerId || "anon").replace(/[^a-zA-Z0-9_-]/g, "") || "anon";
+    const ymd = String(workDate || todayYMD()).replace(/[^0-9]/g, "").slice(0, 8) || todayYMD().replace(/-/g, "");
+    const safeId = String(itemId || ("sk_" + Date.now())).replace(/[^a-zA-Z0-9_-]/g, "") || ("sk_" + Date.now());
+    const safeExt = String(ext || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
+    return safeOwner + "/" + ymd + "/" + safeId + "." + safeExt;
+  }
+
+  async function readErrorDetail(res) {
+    try {
+      const txt = await res.text();
+      if (!txt) return "";
+      try {
+        const j = JSON.parse(txt);
+        return [j.code, j.message || j.error || j.error_description, j.details, j.hint].filter(Boolean).join(" · ").slice(0, 220);
+      } catch (_) {
+        return txt.slice(0, 220);
+      }
+    } catch (_) { return ""; }
   }
 
   function assertSafeKey(rawKey) {
@@ -253,7 +274,7 @@
     if (!cfg.url || !cfg.key || !sess) throw new Error("클라우드 로그인이 필요해.");
     const ownerId = sess.user.id;
     const ext = item.ext || "webp";
-    const storagePath = ownerId + "/" + String(item.workDate || todayYMD()).replace(/-/g, "") + "_" + item.id + "." + ext;
+    const storagePath = buildStoragePath(ownerId, item.workDate, item.id, ext);
     let uploadedPath = null;
     if (blob) {
       const up = await fetchWithTimeout(cfg.url + "/storage/v1/object/" + BUCKET + "/" + encodeURI(storagePath), {
@@ -266,7 +287,7 @@
         },
         body: blob
       }, 25000);
-      if (!up.ok) throw new Error("이미지 업로드 실패 (" + up.status + ")");
+      if (!up.ok) { const d = await readErrorDetail(up); throw new Error("Storage 업로드 실패 (" + up.status + ")" + (d ? ": " + d : "")); }
       uploadedPath = storagePath;
     }
     const row = {
@@ -291,7 +312,7 @@
       },
       body: JSON.stringify(row)
     }, 15000);
-    if (!dbRes.ok) throw new Error("스케치 메타데이터 저장 실패 (" + dbRes.status + ")");
+    if (!dbRes.ok) { const d = await readErrorDetail(dbRes); throw new Error("DB 저장 실패 (" + dbRes.status + ")" + (d ? ": " + d : "")); }
     return true;
   }
 
@@ -303,7 +324,7 @@
     if (!getSession()) { updateBadge(); return { ok: 0, fail: items.length, unauth: true }; }
     syncing = true;
     updateBadge("syncing");
-    let ok = 0, fail = 0;
+    let ok = 0, fail = 0, lastError = "";
     for (const item of items) {
       try {
         const blob = await idbGetBlob(item.id);
@@ -312,13 +333,14 @@
         await idbDelBlob(item.id);
         ok++;
       } catch (e) {
-        queue.markRetry(item.id, e && e.message);
+        lastError = (e && e.message) ? String(e.message) : String(e || "알 수 없는 오류");
+        queue.markRetry(item.id, lastError);
         fail++;
       }
     }
     syncing = false;
     updateBadge(fail ? "warn" : "done");
-    return { ok, fail };
+    return { ok, fail, lastError };
   }
 
   function downloadLocalJson(fileName, payload) {
@@ -335,7 +357,9 @@
     const st = document.createElement("style");
     st.id = "fs-cloud-css";
     st.textContent = [
-      "#fs-cloud-fab{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:9400;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,.92);color:#f1f5f9;border:1px solid rgba(148,163,184,.35);border-radius:999px;padding:6px 12px;font:600 12px/1.2 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);}",
+      "#fs-cloud-fab{display:inline-flex;align-items:center;gap:6px;height:36px;background:rgba(15,23,42,.92);color:#f1f5f9;border:1px solid rgba(148,163,184,.35);border-radius:999px;padding:0 11px;font:600 11.5px/1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(8px);white-space:nowrap;flex-shrink:0;}",
+      "#fs-cloud-fab.is-floating{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);z-index:30;}",
+      "@media(max-width:520px){#fs-cloud-fab{padding:0 9px;font-size:11px;height:32px;}}",
       "#fs-cloud-fab .fs-dot{width:8px;height:8px;border-radius:50%;background:#64748b;}",
       "#fs-cloud-fab[data-st='done'] .fs-dot{background:#10b981;}",
       "#fs-cloud-fab[data-st='pending'] .fs-dot{background:#f59e0b;}",
@@ -380,7 +404,7 @@
       const site = (global.FieldSketch && global.FieldSketch.state && global.FieldSketch.state.siteName) || "";
       m.innerHTML =
         '<div class="fc-card">' +
-          '<h3><span>클라우드 저장 · 동기화 (v1.2.0)</span><button type="button" class="fc-ghost" id="fc-close">닫기</button></h3>' +
+          '<h3><span>클라우드 저장 · 동기화 (v1.2.1)</span><button type="button" class="fc-ghost" id="fc-close">닫기</button></h3>' +
           '<div class="fc-grid">' +
             '<div><label>현장명</label><input id="fc-site" placeholder="예: 해운대 푸르지오" value="' + site.replace(/"/g, "&quot;") + '" /></div>' +
             '<div><label>날짜</label><input id="fc-date" type="date" value="' + todayYMD() + '" /></div>' +
@@ -440,7 +464,7 @@
         if (getSession() && (!global.navigator || global.navigator.onLine !== false)) {
           setMsg("클라우드에 업로드 중...");
           const r = await flushQueue();
-          setMsg(r.fail ? ("오프라인 큐 보관 (실패 " + r.fail + "건) · " + fileName) : ("동기화 완료! (" + fileName + ")"));
+          setMsg(r.fail ? ("실패 " + r.fail + "건: " + (r.lastError || "큐에 보관됨")) : ("동기화 완료! (" + fileName + ")"));
         } else {
           setMsg("오프라인 큐에 저장됨 (" + queue.list().length + "건 대기) · 로그인/온라인 시 자동 전송");
         }
@@ -450,7 +474,7 @@
         const r = await flushQueue();
         if (r.unauth) setMsg("먼저 아래에서 Supabase 로그인을 해 줘.");
         else if (r.offline) setMsg("오프라인 상태야. 연결되면 자동 전송할게.");
-        else setMsg("완료: 성공 " + r.ok + "건 / 실패 " + r.fail + "건");
+        else setMsg("완료: 성공 " + r.ok + "건 / 실패 " + r.fail + "건" + (r.lastError ? " (" + r.lastError + ")" : ""));
       });
       m.querySelector("#fc-login").addEventListener("click", async () => {
         try {
@@ -459,7 +483,7 @@
           updateBadge();
           setMsg("로그인 완료! 대기 큐 자동 동기화 시도 중...");
           const r = await flushQueue();
-          if (r.ok || r.fail) setMsg("로그인 완료 · 동기화 성공 " + r.ok + " / 실패 " + r.fail);
+          if (r.ok || r.fail) setMsg("로그인 완료 · 성공 " + r.ok + " / 실패 " + r.fail + (r.lastError ? " (" + r.lastError + ")" : ""));
         } catch (e) { setMsg("오류: " + (e && e.message)); }
       });
       m.querySelector("#fc-logout").addEventListener("click", () => { signOut(); setMsg("로그아웃됐어. 오프라인 스케치는 계속 쓸 수 있어."); });
@@ -470,14 +494,26 @@
   function mountUi() {
     if (typeof document === "undefined" || !document.body) return;
     injectStyles();
-    if (!document.getElementById("fs-cloud-fab")) {
-      const fab = document.createElement("button");
-      fab.id = "fs-cloud-fab";
-      fab.type = "button";
-      fab.addEventListener("click", openModal);
-      document.body.appendChild(fab);
+    const placeFab = () => {
+      let fab = document.getElementById("fs-cloud-fab");
+      if (!fab) {
+        fab = document.createElement("button");
+        fab.id = "fs-cloud-fab";
+        fab.type = "button";
+        fab.addEventListener("click", openModal);
+      }
+      const railActions = document.querySelector(".fs-top-actions");
+      if (railActions) {
+        fab.classList.remove("is-floating");
+        if (fab.parentNode !== railActions) railActions.insertBefore(fab, railActions.firstChild);
+      } else {
+        fab.classList.add("is-floating");
+        if (!fab.parentNode) document.body.appendChild(fab);
+      }
       updateBadge();
-    }
+    };
+    placeFab();
+    if (!document.querySelector(".fs-top-actions")) setTimeout(placeFab, 300);
     global.addEventListener("online", () => { updateBadge(); flushQueue(); });
     global.addEventListener("offline", () => updateBadge("offline"));
   }
@@ -492,6 +528,7 @@
     TRADES,
     safeSegment,
     buildFileName,
+    buildStoragePath,
     assertSafeKey,
     buildSketchPayload,
     createQueueManager,
