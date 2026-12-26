@@ -1,4 +1,4 @@
-/* FieldSketch Pro PWA v1.2.1 — Optional Supabase Cloud Sync & Offline Queue */
+/* FieldSketch Pro PWA v1.3.0 — Optional Supabase Cloud Sync & Offline Queue */
 (function (global) {
   "use strict";
 
@@ -404,7 +404,7 @@
       const site = (global.FieldSketch && global.FieldSketch.state && global.FieldSketch.state.siteName) || "";
       m.innerHTML =
         '<div class="fc-card">' +
-          '<h3><span>클라우드 저장 · 동기화 (v1.2.1)</span><button type="button" class="fc-ghost" id="fc-close">닫기</button></h3>' +
+          '<h3><span>클라우드 저장 · 동기화 (v1.3.0)</span><button type="button" class="fc-ghost" id="fc-close">닫기</button></h3>' +
           '<div class="fc-grid">' +
             '<div><label>현장명</label><input id="fc-site" placeholder="예: 해운대 푸르지오" value="' + site.replace(/"/g, "&quot;") + '" /></div>' +
             '<div><label>날짜</label><input id="fc-date" type="date" value="' + todayYMD() + '" /></div>' +

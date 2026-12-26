@@ -1,9 +1,10 @@
 /* FieldSketch Pro PWA v1.2.1 — Offline-first Service Worker */
-const CACHE_NAME = "fieldsketch-pro-v1.2.1";
+const CACHE_NAME = "fieldsketch-pro-v1.3.0";
 const ASSETS = [
   "./",
   "./index.html",
-  "./fs_cloud_sync.js?v=1.2.1",
+  "./fs_cloud_sync.js?v=1.3.0",
+  "./fs_v130_addons.js?v=1.3.0",
   "./manifest.webmanifest",
   "./icons/icon.svg"
 ];
