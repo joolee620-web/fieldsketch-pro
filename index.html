@@ -947,7 +947,7 @@
   <div class="fs-top-rail">
     <button type="button" class="fs-brand-chip" id="fs-brand-btn" aria-label="시트 및 파일 서랍 열기">
       <span class="fs-brand-mark">FS</span>
-      <span class="fs-brand-text" id="fs-site-label">현장 A-101</span><span id="fs-ver-badge" style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(59,130,246,.22);color:#93c5fd;letter-spacing:.02em;flex-shrink:0;">v1.3.0</span>
+      <span class="fs-brand-text" id="fs-site-label">현장 A-101</span><span id="fs-ver-badge" style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(59,130,246,.22);color:#93c5fd;letter-spacing:.02em;flex-shrink:0;">v1.4.0</span>
       <span class="fs-sheet-tag" id="fs-sheet-badge">시트 1</span>
     </button>
 
@@ -1369,6 +1369,7 @@
       circle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8"/></svg>',
       fillRect: '<svg viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.28" stroke="currentColor"><rect x="4" y="6" width="16" height="12" rx="1.2"/></svg>',
       fillPoly: '<svg viewBox="0 0 24 24" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-linejoin="round"><polygon points="12 3 21 9 18 20 6 20 3 9"/></svg>',
+      wallHatch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12"/><path d="M3 14L11 6M7 18L19 6M15 18L21 12"/></svg>',
       dim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3M4 6v12M20 6v12"/></svg>',
       pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="7" r="4.5"/><path d="M12.5 10.5L5 18M5 13.5V18h4.5"/></svg>',
       eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a1.5 1.5 0 0 1 0-2.1L13 3.9a1.5 1.5 0 0 1 2.1 0l6 6a1.5 1.5 0 0 1 0 2.1L14 19"/></svg>',
@@ -1416,6 +1417,7 @@
         { id: "fillPoly", label: "반투명다각" },
         { id: "dim", label: "치수선" },
         { id: "pin", label: "지시선핀" },
+        { id: "wallHatch", label: "단열/벽체" },
         { id: "eraser", label: "지우개" }
       ];
       this.stamps = [
@@ -1470,6 +1472,9 @@
         polyPoints: [],
         selectedId: null,
         draggingObj: null,
+        cadClipboard: null,
+        cadOffset: { active: false, sourceId: null, dist: 100, hover: null },
+        wallSnapInfo: null,
         pointers: new Map(),
         pinchDist: 0,
         pinchMid: null,
@@ -2022,7 +2027,7 @@
 
       const sel = this.sheet.objects.find(o => o.id === this.state.selectedId);
       if (sel) {
-        const nameMap = { pen: "자유펜", line: "직선", curve: "곡선", rect: "사각형", circle: "원", fillRect: "반투명사각", fillPoly: "다각형", dim: "치수선", pin: `핀 #${sel.num}`, stamp: "기호" };
+        const nameMap = { pen: "자유펜", line: "직선", curve: "곡선", rect: "사각형", circle: "원", fillRect: "반투명사각", fillPoly: "다각형", wallHatch: "단열/벽체", dim: "치수선", pin: `핀 #${sel.num}`, stamp: "기호" };
         const txt = document.createElement("span");
         txt.className = "fs-ctx-label";
         txt.textContent = nameMap[sel.type] || "선택됨";
@@ -2052,33 +2057,53 @@
           });
           items.push(mBtn);
         }
+        if (sel.type === "stamp" || sel.type === "wallHatch") {
+          const rot45 = document.createElement("button");
+          rot45.type = "button"; rot45.className = "fs-btn xs"; rot45.id = "fs-sel-rot45"; rot45.textContent = "45°";
+          rot45.addEventListener("click", () => this.rotateObjectById(sel.id, 45));
+          const rot90 = document.createElement("button");
+          rot90.type = "button"; rot90.className = "fs-btn xs"; rot90.id = "fs-sel-rot90"; rot90.textContent = "90°";
+          rot90.addEventListener("click", () => this.rotateObjectById(sel.id, 90));
+          items.push(rot45, rot90);
+        }
         if (sel.type === "stamp") {
-          const rot = document.createElement("button");
-          rot.type = "button"; rot.className = "fs-btn xs"; rot.textContent = "90°";
-          rot.addEventListener("click", () => {
-            this.pushHistory();
-            sel.rot = ((sel.rot || 0) + 90) % 360;
-            this.renderDraw();
-            this.scheduleAutoSave();
-          });
           const sMinus = document.createElement("button");
           sMinus.type = "button"; sMinus.className = "fs-btn xs"; sMinus.textContent = "−";
           sMinus.addEventListener("click", () => {
             this.pushHistory();
-            sel.size = clamp((sel.size || 56) - 10, 28, 160);
-            this.renderDraw();
-            this.scheduleAutoSave();
+            sel.size = clamp((sel.size || 64) - 10, 20, 400);
+            if (sel.w) sel.w = clamp(sel.w - 10, 20, 600);
+            if (sel.h) sel.h = clamp(sel.h - 10, 20, 600);
+            this.renderDraw(); this.renderUi(); this.scheduleAutoSave();
           });
           const sPlus = document.createElement("button");
           sPlus.type = "button"; sPlus.className = "fs-btn xs"; sPlus.textContent = "+";
           sPlus.addEventListener("click", () => {
             this.pushHistory();
-            sel.size = clamp((sel.size || 56) + 10, 28, 160);
-            this.renderDraw();
-            this.scheduleAutoSave();
+            sel.size = clamp((sel.size || 64) + 10, 20, 400);
+            if (sel.w) sel.w = clamp(sel.w + 10, 20, 600);
+            if (sel.h) sel.h = clamp(sel.h + 10, 20, 600);
+            this.renderDraw(); this.renderUi(); this.scheduleAutoSave();
           });
-          items.push(rot, sMinus, sPlus);
+          items.push(sMinus, sPlus);
         }
+        const dupBtn = document.createElement("button");
+        dupBtn.type = "button"; dupBtn.className = "fs-btn xs"; dupBtn.id = "fs-sel-dup"; dupBtn.textContent = "복제";
+        dupBtn.addEventListener("click", () => this.duplicateObjectById(sel.id));
+        items.push(dupBtn);
+        if (window.FieldSketchCAD && window.FieldSketchCAD.isOffsettable(sel)) {
+          const offBtn = document.createElement("button");
+          offBtn.type = "button"; offBtn.className = "fs-btn xs teal"; offBtn.id = "fs-sel-offset"; offBtn.textContent = "오프셋";
+          offBtn.addEventListener("click", () => this.startCadOffset(sel.id));
+          items.push(offBtn);
+        }
+        const fwdBtn = document.createElement("button");
+        fwdBtn.type = "button"; fwdBtn.className = "fs-btn xs"; fwdBtn.textContent = "앞으로";
+        fwdBtn.addEventListener("click", () => this.reorderObjectById(sel.id, 1));
+        const bwdBtn = document.createElement("button");
+        bwdBtn.type = "button"; bwdBtn.className = "fs-btn xs"; bwdBtn.textContent = "뒤로";
+        bwdBtn.addEventListener("click", () => this.reorderObjectById(sel.id, -1));
+        items.push(fwdBtn, bwdBtn);
         const del = document.createElement("button");
         del.type = "button"; del.className = "fs-btn xs danger"; del.textContent = "삭제";
         del.addEventListener("click", () => this.deleteObjectById(sel.id));
@@ -2385,6 +2410,7 @@
       this.cUi.addEventListener("pointermove", e => this.onPointerMove(e));
       this.cUi.addEventListener("pointerup", e => this.onPointerUp(e));
       this.cUi.addEventListener("pointercancel", e => this.onPointerUp(e));
+      this.cUi.addEventListener("contextmenu", e => this.onContextMenu(e));
       this.cUi.addEventListener("wheel", e => {
         e.preventDefault();
         const rect = this.cUi.getBoundingClientRect();
@@ -2398,12 +2424,15 @@
           if (e.shiftKey) this.redo(); else this.undo();
         } else if (e.key === "Escape") {
           this.closeAllDrawers();
+          if (this.state.cadOffset && this.state.cadOffset.active) this.cancelCadOffset();
           if (this.state.polyPoints.length > 0) this.finishPolygon();
           this.state.selectedId = null;
           this.updateContextStrip();
           this.renderUi();
         } else if ((e.key === "Delete" || e.key === "Backspace") && this.state.selectedId) {
           this.deleteObjectById(this.state.selectedId);
+        } else if (e.key.toLowerCase() === "o" && this.state.selectedId) {
+          this.startCadOffset(this.state.selectedId);
         }
       });
     }
@@ -2975,20 +3004,236 @@
       return Number.isFinite(pin.ax) && Number.isFinite(pin.ay) && Math.hypot(pin.x - pin.ax, pin.y - pin.ay) > 14;
     }
 
+    /* ==================== v1.4.0 CAD 유틸 ==================== */
+    rotateObjectById(id, deltaDeg) {
+      const o = this.sheet.objects.find(item => item.id === id);
+      if (!o) return;
+      this.pushHistory();
+      o.rot = (((o.rot || 0) + deltaDeg) % 360 + 360) % 360;
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+      this.showToast(`${Math.round(o.rot)}° 회전`);
+    }
+
+    duplicateObjectById(id) {
+      const o = this.sheet.objects.find(item => item.id === id);
+      if (!o) return null;
+      const copy = deepClone(o);
+      copy.id = uid();
+      this.translateObj(copy, 24, 24, "body");
+      this.state.cadClipboard = deepClone(copy);
+      this.pushObject(copy);
+      this.state.selectedId = copy.id;
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+      this.showToast("복제 완료");
+      return copy;
+    }
+
+    pasteClipboardObject(wx, wy) {
+      if (!this.state.cadClipboard) { this.showToast("붙여넣을 객체가 없어.", true); return null; }
+      const copy = deepClone(this.state.cadClipboard);
+      copy.id = uid();
+      if (Number.isFinite(wx) && Number.isFinite(wy)) {
+        if (copy.type === "stamp") { copy.x = wx; copy.y = wy; }
+        else if (copy.type === "pin") {
+          const dx = wx - copy.x, dy = wy - copy.y;
+          copy.x = wx; copy.y = wy;
+          if (Number.isFinite(copy.ax)) { copy.ax += dx; copy.ay += dy; }
+        } else if (copy.points && copy.points.length) {
+          const dx = wx - copy.points[0].x, dy = wy - copy.points[0].y;
+          copy.points.forEach(p => { p.x += dx; p.y += dy; });
+        } else {
+          const cx = (copy.x1 + copy.x2) / 2, cy = (copy.y1 + copy.y2) / 2;
+          const dx = wx - cx, dy = wy - cy;
+          copy.x1 += dx; copy.y1 += dy; copy.x2 += dx; copy.y2 += dy;
+        }
+      } else {
+        this.translateObj(copy, 24, 24, "body");
+      }
+      this.pushObject(copy);
+      this.state.selectedId = copy.id;
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+      this.showToast("붙여넣기 완료");
+      return copy;
+    }
+
+    reorderObjectById(id, dir) {
+      const arr = this.sheet.objects;
+      const idx = arr.findIndex(item => item.id === id);
+      if (idx < 0) return;
+      const next = dir > 0 ? Math.min(arr.length - 1, idx + 1) : Math.max(0, idx - 1);
+      if (next === idx) return;
+      this.pushHistory();
+      const [moved] = arr.splice(idx, 1);
+      arr.splice(next, 0, moved);
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+      this.showToast(dir > 0 ? "앞으로 이동" : "뒤로 이동");
+    }
+
+    ensureOffsetBar() {
+      const cad = window.FieldSketchCAD;
+      if (!cad) return null;
+      cad.injectCadStyles();
+      let bar = document.getElementById("fs-offset-bar");
+      if (bar) return bar;
+      bar = document.createElement("div");
+      bar.id = "fs-offset-bar";
+      const unitLabel = () => (this.sheet.pxPerMm ? "mm" : "px");
+      bar.innerHTML = `<span style="color:#38bdf8;font-weight:800;">CAD 오프셋</span>` +
+        `<input id="fs-offset-dist" type="number" min="1" max="50000" step="10" value="${this.state.cadOffset.dist}" aria-label="오프셋 거리">` +
+        `<span id="fs-offset-unit">${unitLabel()}</span>` +
+        cad.OFFSET_PRESETS.map(p => `<button type="button" data-off-preset="${p}">${p}</button>`).join("") +
+        `<span style="font-size:11px;color:#94a3b8;">방향 클릭</span>` +
+        `<button type="button" class="close" id="fs-offset-cancel">취소</button>`;
+      document.body.appendChild(bar);
+      const inp = bar.querySelector("#fs-offset-dist");
+      inp.addEventListener("input", () => {
+        const v = Math.abs(Number(inp.value) || 0);
+        if (v > 0) this.state.cadOffset.dist = v;
+        this.syncOffsetPresetButtons();
+        this.renderUi();
+      });
+      bar.querySelectorAll("[data-off-preset]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const v = Number(btn.getAttribute("data-off-preset"));
+          this.state.cadOffset.dist = v;
+          inp.value = String(v);
+          this.syncOffsetPresetButtons();
+          this.renderUi();
+        });
+      });
+      bar.querySelector("#fs-offset-cancel").addEventListener("click", () => this.cancelCadOffset());
+      this.syncOffsetPresetButtons();
+      return bar;
+    }
+
+    syncOffsetPresetButtons() {
+      const bar = document.getElementById("fs-offset-bar");
+      if (!bar) return;
+      const cur = Number(this.state.cadOffset.dist);
+      bar.querySelectorAll("[data-off-preset]").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.getAttribute("data-off-preset")) === cur);
+      });
+      const u = bar.querySelector("#fs-offset-unit");
+      if (u) u.textContent = this.sheet.pxPerMm ? "mm" : "px";
+    }
+
+    startCadOffset(id) {
+      const cad = window.FieldSketchCAD;
+      const o = this.sheet.objects.find(item => item.id === id);
+      if (!cad || !o || !cad.isOffsettable(o)) {
+        this.showToast("직선·사각형·단열벽체를 먼저 선택해 줘.", true);
+        return false;
+      }
+      this.state.selectedId = id;
+      this.state.cadOffset.active = true;
+      this.state.cadOffset.sourceId = id;
+      this.state.cadOffset.hover = null;
+      const bar = this.ensureOffsetBar();
+      if (bar) {
+        const inp = bar.querySelector("#fs-offset-dist");
+        if (inp) inp.value = String(this.state.cadOffset.dist);
+        this.syncOffsetPresetButtons();
+        bar.classList.add("show");
+      }
+      this.showToast("복사할 방향(안쪽/바깥/위/아래)을 클릭해 줘");
+      this.renderUi();
+      return true;
+    }
+
+    cancelCadOffset() {
+      this.state.cadOffset.active = false;
+      this.state.cadOffset.sourceId = null;
+      this.state.cadOffset.hover = null;
+      const bar = document.getElementById("fs-offset-bar");
+      if (bar) bar.classList.remove("show");
+      this.renderUi();
+    }
+
+    applyCadOffsetAt(wx, wy) {
+      const cad = window.FieldSketchCAD;
+      if (!cad || !this.state.cadOffset.active) return null;
+      const src = this.sheet.objects.find(item => item.id === this.state.cadOffset.sourceId);
+      if (!src) { this.cancelCadOffset(); return null; }
+      const copy = cad.computeOffsetCopy(src, this.state.cadOffset.dist, { x: wx, y: wy }, this.sheet.pxPerMm, uid());
+      if (!copy) { this.showToast("오프셋 거리가 너무 크거나 작아.", true); return null; }
+      this.pushObject(copy);
+      this.state.selectedId = copy.id;
+      this.state.cadClipboard = deepClone(copy);
+      this.cancelCadOffset();
+      this.updateContextStrip();
+      this.renderDraw();
+      this.renderUi();
+      this.scheduleAutoSave();
+      const unit = this.sheet.pxPerMm ? "mm" : "px";
+      this.showToast(`오프셋 복사 완료 (${this.state.cadOffset.dist}${unit})`);
+      return copy;
+    }
+
+    onContextMenu(e) {
+      const cad = window.FieldSketchCAD;
+      if (!cad) return;
+      e.preventDefault();
+      const rect = this.cUi.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const pt = this.screenToWorld(sx, sy, false, false, null);
+      const hit = this.hitTest(pt.x, pt.y);
+      if (hit && hit.obj) {
+        const obj = hit.obj;
+        this.state.selectedId = obj.id;
+        this.updateContextStrip();
+        this.renderDraw();
+        this.renderUi();
+        const items = [
+          { label: "복제", hint: "Ctrl+D", action: () => this.duplicateObjectById(obj.id) },
+          { label: "오프셋", hint: "O", disabled: !cad.isOffsettable(obj), action: () => this.startCadOffset(obj.id) },
+          { sep: true },
+          { label: "45° 회전", action: () => this.rotateObjectById(obj.id, 45) },
+          { label: "90° 회전", action: () => this.rotateObjectById(obj.id, 90) },
+          { sep: true },
+          { label: "앞으로", action: () => this.reorderObjectById(obj.id, 1) },
+          { label: "뒤로", action: () => this.reorderObjectById(obj.id, -1) },
+          { sep: true },
+          { label: "삭제", hint: "Del", danger: true, action: () => this.deleteObjectById(obj.id) }
+        ];
+        cad.showContextMenu(e.clientX, e.clientY, items);
+      } else {
+        const items = [
+          { label: "실행취소", hint: "Ctrl+Z", action: () => this.undo() },
+          { label: "선택 해제", hint: "Esc", disabled: !this.state.selectedId, action: () => { this.state.selectedId = null; this.updateContextStrip(); this.renderDraw(); this.renderUi(); } },
+          { sep: true },
+          { label: "붙여넣기", disabled: !this.state.cadClipboard, action: () => this.pasteClipboardObject(pt.x, pt.y) }
+        ];
+        cad.showContextMenu(e.clientX, e.clientY, items);
+      }
+    }
+
     hitTest(wx, wy) {
       const tol = 20 / this.state.viewport.scale;
       for (let i = this.sheet.objects.length - 1; i >= 0; i--) {
         const o = this.sheet.objects[i];
         if (o.type === "eraser") continue;
         if (o.type === "stamp") {
-          if (Math.hypot(wx - o.x, wy - o.y) <= Math.max(28, (o.size || 64) * 0.6)) return { obj: o, part: "body" };
+          const hitOk = window.FieldSketchCAD
+            ? window.FieldSketchCAD.isPointInStamp(o, wx, wy, tol * 0.5)
+            : (Math.hypot(wx - o.x, wy - o.y) <= Math.max(28, (o.size || 64) * 0.6));
+          if (hitOk) return { obj: o, part: "body" };
         } else if (o.type === "pin") {
           if (this.hasLeader(o) && Math.hypot(wx - o.ax, wy - o.ay) <= Math.max(22, tol)) return { obj: o, part: "anchor" };
           if (Math.hypot(wx - o.x, wy - o.y) <= Math.max(this.getPinRadius() + 6, tol)) return { obj: o, part: "badge" };
           if (this.hasLeader(o) && this.pointToSegDist(wx, wy, o.ax, o.ay, o.x, o.y) <= tol) return { obj: o, part: "body" };
         } else if (o.type === "dim" || o.type === "line" || o.type === "curve") {
           if (this.pointToSegDist(wx, wy, o.x1, o.y1, o.x2, o.y2) <= tol) return { obj: o, part: "body" };
-        } else if (o.type === "rect" || o.type === "fillRect") {
+        } else if (o.type === "rect" || o.type === "fillRect" || o.type === "wallHatch") {
           if (wx >= Math.min(o.x1, o.x2) - tol && wx <= Math.max(o.x1, o.x2) + tol && wy >= Math.min(o.y1, o.y2) - tol && wy <= Math.max(o.y1, o.y2) + tol) return { obj: o, part: "body" };
         } else if (o.type === "circle") {
           if (Math.abs(Math.hypot(wx - o.x1, wy - o.y1) - Math.hypot(o.x2 - o.x1, o.y2 - o.y1)) <= tol) return { obj: o, part: "body" };
@@ -3013,10 +3258,16 @@
 
     /* ==================== 포인터 입력 ==================== */
     onPointerDown(e) {
+      if (e.button === 2) return; // right-click handled by contextmenu
       e.preventDefault();
       try { this.cUi.setPointerCapture(e.pointerId); } catch (_) {}
       const rect = this.cUi.getBoundingClientRect();
       const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      if (this.state.cadOffset && this.state.cadOffset.active) {
+        const offPt = this.screenToWorld(sx, sy, e.pointerType === "touch", false, null);
+        this.applyCadOffsetAt(offPt.x, offPt.y);
+        return;
+      }
       this.state.pointers.set(e.pointerId, { x: sx, y: sy });
 
       if (this.state.pointers.size === 2) {
@@ -3047,6 +3298,26 @@
       const pt = this.screenToWorld(sx, sy, isTouch, this.shouldSnapTool(this.state.tool), null);
 
       if (this.state.tool === "select") {
+        // Check resize/rotate handles on currently selected stamp first
+        if (this.state.selectedId && window.FieldSketchCAD) {
+          const selObj = this.sheet.objects.find(o => o.id === this.state.selectedId);
+          if (selObj && selObj.type === "stamp") {
+            const hId = window.FieldSketchCAD.hitTestStampHandle(selObj, pt.x, pt.y, this.state.viewport.scale);
+            if (hId) {
+              this.state.draggingObj = {
+                id: selObj.id,
+                part: hId === "rot" ? "stampRot" : "stampResize",
+                handleId: hId,
+                lastX: pt.x, lastY: pt.y,
+                moved: false,
+                snapObj: deepClone(this.sheet.objects),
+                snapMemo: deepClone(this.sheet.memos)
+              };
+              this.renderUi();
+              return;
+            }
+          }
+        }
         const hit = this.hitTest(pt.x, pt.y);
         if (hit) {
           this.state.selectedId = hit.obj.id;
@@ -3063,7 +3334,32 @@
       }
 
       if (this.state.tool === "stamp") {
-        const obj = { id: uid(), type: "stamp", stamp: this.state.activeStamp, x: pt.x, y: pt.y, size: 64, rot: 0, color: this.state.color };
+        if (this.state.selectedId && window.FieldSketchCAD) {
+          const selObj = this.sheet.objects.find(o => o.id === this.state.selectedId);
+          if (selObj && selObj.type === "stamp") {
+            const hId = window.FieldSketchCAD.hitTestStampHandle(selObj, pt.x, pt.y, this.state.viewport.scale);
+            if (hId) {
+              this.state.draggingObj = {
+                id: selObj.id,
+                part: hId === "rot" ? "stampRot" : "stampResize",
+                handleId: hId,
+                lastX: pt.x, lastY: pt.y,
+                moved: false,
+                snapObj: deepClone(this.sheet.objects),
+                snapMemo: deepClone(this.sheet.memos)
+              };
+              this.renderUi();
+              return;
+            }
+          }
+        }
+        const rawPt = this.screenToWorld(sx, sy, isTouch, false, null);
+        const wallSnap = window.FieldSketchCAD
+          ? window.FieldSketchCAD.snapStampToWalls(rawPt.x, rawPt.y, this.sheet.objects, null, 22 / this.state.viewport.scale)
+          : { x: pt.x, y: pt.y, snapped: false };
+        const sxOut = wallSnap.snapped ? wallSnap.x : pt.x;
+        const syOut = wallSnap.snapped ? wallSnap.y : pt.y;
+        const obj = { id: uid(), type: "stamp", stamp: this.state.activeStamp, x: sxOut, y: syOut, size: 64, w: 64, h: 64, rot: 0, color: this.state.color };
         this.pushObject(obj);
         this.state.selectedId = obj.id;
         this.updateContextStrip();
@@ -3166,11 +3462,37 @@
           return;
         }
         const pt = this.screenToWorld(sx, sy, e.pointerType === "touch", false, null);
+        const target = this.sheet.objects.find(o => o.id === drag.id);
+        if (target && drag.part === "stampResize" && window.FieldSketchCAD) {
+          window.FieldSketchCAD.resizeStampByHandle(target, drag.handleId, pt.x, pt.y);
+          drag.lastX = pt.x; drag.lastY = pt.y; drag.moved = true;
+          this.renderDraw();
+          this.renderUi();
+          return;
+        }
+        if (target && drag.part === "stampRot" && window.FieldSketchCAD) {
+          const snap45On = Boolean(window.FieldSketchSnap45 && window.FieldSketchSnap45.enabled);
+          window.FieldSketchCAD.rotateStampToPoint(target, pt.x, pt.y, snap45On);
+          drag.lastX = pt.x; drag.lastY = pt.y; drag.moved = true;
+          this.renderDraw();
+          this.renderUi();
+          return;
+        }
         const dx = pt.x - drag.lastX, dy = pt.y - drag.lastY;
         if (Math.hypot(dx, dy) > 0.5) {
-          const target = this.sheet.objects.find(o => o.id === drag.id);
           if (target) {
-            this.translateObj(target, dx, dy, drag.part);
+            if (target.type === "stamp" && window.FieldSketchCAD) {
+              const rawX = (drag.rawX != null ? drag.rawX : target.x) + dx;
+              const rawY = (drag.rawY != null ? drag.rawY : target.y) + dy;
+              drag.rawX = rawX;
+              drag.rawY = rawY;
+              const snapRes = window.FieldSketchCAD.snapStampToWalls(rawX, rawY, this.sheet.objects, target.id, 18 / this.state.viewport.scale);
+              target.x = snapRes.x;
+              target.y = snapRes.y;
+              this.state.wallSnapInfo = snapRes.snapped ? snapRes : null;
+            } else {
+              this.translateObj(target, dx, dy, drag.part);
+            }
             drag.lastX = pt.x; drag.lastY = pt.y; drag.moved = true;
             this.renderDraw();
             this.renderUi();
@@ -3191,6 +3513,11 @@
         this.renderUi();
         return;
       }
+      if (this.state.cadOffset && this.state.cadOffset.active) {
+        this.state.cadOffset.hover = { x: pt.x, y: pt.y };
+        this.renderUi();
+        return;
+      }
       if (!this.state.isDrawing || !this.state.currentObj) {
         this.state.eraserCursor = this.state.tool === "eraser" ? { x: pt.x, y: pt.y } : null;
         this.renderUi();
@@ -3208,6 +3535,7 @@
       if (this.state.pointers.size < 2) this.state.pinchDist = 0;
       this.state.crosshair = null;
       this.state.snapIndicator = null;
+      this.state.wallSnapInfo = null;
 
       if (this.state.precisionMode && this.state.trackpad) {
         const tp = this.state.trackpad;
@@ -3438,6 +3766,40 @@
         this.drawObject(ctx, this.state.currentObj, false, this.sheet.pxPerMm);
       }
       if (this.state.pendingDim) this.drawObject(ctx, this.state.pendingDim, true, this.sheet.pxPerMm);
+      if (window.FieldSketchCAD && this.state.selectedId) {
+        const selO = this.sheet.objects.find(o => o.id === this.state.selectedId);
+        if (selO && selO.type === "stamp") {
+          window.FieldSketchCAD.drawStampSelectionHandles(ctx, selO, this.state.viewport.scale);
+        }
+      }
+      if (this.state.wallSnapInfo && this.state.wallSnapInfo.seg) {
+        const ws = this.state.wallSnapInfo;
+        ctx.save();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 3 / this.state.viewport.scale;
+        ctx.setLineDash([6 / this.state.viewport.scale, 4 / this.state.viewport.scale]);
+        ctx.beginPath();
+        ctx.moveTo(ws.seg.x1, ws.seg.y1);
+        ctx.lineTo(ws.seg.x2, ws.seg.y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(ws.x, ws.y, 5 / this.state.viewport.scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (window.FieldSketchCAD && this.state.cadOffset && this.state.cadOffset.active && this.state.cadOffset.hover) {
+        const src = this.sheet.objects.find(o => o.id === this.state.cadOffset.sourceId);
+        const prev = src && window.FieldSketchCAD.computeOffsetCopy(src, this.state.cadOffset.dist, this.state.cadOffset.hover, this.sheet.pxPerMm);
+        if (prev) {
+          ctx.save();
+          ctx.setLineDash([8 / this.state.viewport.scale, 5 / this.state.viewport.scale]);
+          ctx.globalAlpha = 0.72;
+          this.drawObject(ctx, prev, true, this.sheet.pxPerMm);
+          ctx.restore();
+        }
+      }
 
       if (this.state.polyPoints.length > 0) {
         const pts = this.state.polyPoints;
@@ -3669,6 +4031,13 @@
         this.drawDimension(ctx, obj, isSelected, pxPerMm);
       } else if (obj.type === "pin") {
         this.drawPin(ctx, obj, isSelected);
+      } else if (obj.type === "wallHatch") {
+        if (window.FieldSketchCAD) window.FieldSketchCAD.drawWallHatchBlock(ctx, obj, isSelected, (h, a) => this.hexToRgba(h, a));
+        else { ctx.fillStyle = this.hexToRgba(obj.color, 0.2); ctx.fillRect(Math.min(obj.x1, obj.x2), Math.min(obj.y1, obj.y2), Math.abs(obj.x2 - obj.x1), Math.abs(obj.y2 - obj.y1)); ctx.strokeRect(Math.min(obj.x1, obj.x2), Math.min(obj.y1, obj.y2), Math.abs(obj.x2 - obj.x1), Math.abs(obj.y2 - obj.y1)); }
+        const w = Math.abs(obj.x2 - obj.x1), h = Math.abs(obj.y2 - obj.y1);
+        if (this.state.showDimLabel && pxPerMm && (w > 24 || h > 24)) {
+          this.drawTag(ctx, (obj.x1 + obj.x2) / 2, (obj.y1 + obj.y2) / 2, `${formatMm(Math.max(w, h) / pxPerMm)} × ${formatMm(Math.min(w, h) / pxPerMm)}`, isSelected ? "#06b6d4" : obj.color);
+        }
       } else if (obj.type === "stamp") {
         this.drawStamp(ctx, obj, isSelected);
       }
@@ -3677,16 +4046,18 @@
 
     drawStamp(ctx, obj, isSelected) {
       const s = obj.size || 64;
+      const dims = window.FieldSketchCAD ? window.FieldSketchCAD.getStampDims(obj) : { w: s, h: s };
       const half = s / 2;
       const col = isSelected ? "#06b6d4" : (obj.color || "#0f172a");
       ctx.save();
       ctx.translate(obj.x, obj.y);
       ctx.rotate(((obj.rot || 0) * Math.PI) / 180);
+      ctx.scale(dims.w / s, dims.h / s);
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
       ctx.lineWidth = isSelected ? 4 : 3;
 
-      if (isSelected) {
+      if (isSelected && !window.FieldSketchCAD) {
         ctx.save();
         ctx.strokeStyle = "rgba(6, 182, 212, 0.7)";
         ctx.lineWidth = 1.6;
@@ -4195,8 +4566,9 @@
 })();
 </script>
 <script id="fs-saved-state" type="application/json">{"schemaVersion":4,"siteName":"현장 A-101","fontScale":1.0,"snapEnd":true,"snapMid":true,"snapNear":true,"snapGrid":true,"showDimLabel":true,"showAngle":true,"showArea":true,"sheets":[{"id":"sh_init","name":"시트 1","canvasWidth":1600,"canvasHeight":1200,"bgDataUrl":null,"pxPerMm":null,"objects":[],"memos":[]}]}</script>
-<script defer src="./fs_cloud_sync.js?v=1.3.0"></script>
-<script defer src="./fs_v130_addons.js?v=1.3.0"></script>
+<script defer src="./fs_cloud_sync.js?v=1.4.0"></script>
+<script defer src="./fs_v130_addons.js?v=1.4.0"></script>
+<script defer src="./fs_v140_cad.js?v=1.4.0"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}</script>
 </body>
 </html>

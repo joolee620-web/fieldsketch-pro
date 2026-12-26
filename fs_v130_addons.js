@@ -193,7 +193,7 @@
     ctx.fillText(formatWatermarkBar(meta), 18, h - barH / 2);
     ctx.fillStyle = "#38bdf8";
     ctx.textAlign = "right";
-    ctx.fillText("FieldSketch v1.3.0", w - 18, h - barH / 2);
+    ctx.fillText("FieldSketch v1.4.0", w - 18, h - barH / 2);
     return out;
   }
 
@@ -336,7 +336,7 @@
   }
 
   global.FieldSketchV130 = Object.freeze({
-    VERSION: "1.3.0",
+    VERSION: "1.4.0",
     mergeSiteNames,
     fetchActiveSiteNames,
     fetchCloudSketches,
