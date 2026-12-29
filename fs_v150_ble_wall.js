@@ -1,10 +1,10 @@
-/* FieldSketch Pro PWA v1.5.0 — Bosch GLM 50-27 CG Web Bluetooth & Wall-Tap Parametric Resize
+/* FieldSketch Pro PWA v1.5.1 — Bosch GLM 50-27 CG Web Bluetooth & Wall-Tap Parametric Resize
  * Additive module: preserves all v1.4.0 features intact.
  */
 (function (global) {
   "use strict";
 
-  const VERSION = "1.5.0";
+  const VERSION = "1.5.1";
   const BOSCH_SERVICE_UUID = "00005301-0000-0041-5253-534f46540000";
   const BOSCH_CHAR_UUID = "00004301-0000-0041-5253-534f46540000";
   // Bosch MT-protocol Sync Container / Auto-send enable frame (best-effort trigger)
@@ -312,6 +312,82 @@
     updateBleUi();
   }
 
+  const OPTIONAL_SERVICES = [
+    BOSCH_SERVICE_UUID,
+    "00001800-0000-1000-8000-00805f9b34fb",
+    "00001801-0000-1000-8000-00805f9b34fb",
+    "0000180a-0000-1000-8000-00805f9b34fb",
+    "0000180f-0000-1000-8000-00805f9b34fb"
+  ];
+
+  function fmtCharProps(props) {
+    if (!props) return "-";
+    const list = [];
+    if (props.read) list.push("read");
+    if (props.write) list.push("write");
+    if (props.writeWithoutResponse) list.push("writeNoResp");
+    if (props.notify) list.push("notify");
+    if (props.indicate) list.push("indicate");
+    return list.join("/") || "-";
+  }
+
+  async function subscribeCharacteristic(ch, label) {
+    ch.addEventListener("characteristicvaluechanged", (ev) => {
+      const v = ev && ev.target ? ev.target.value : null;
+      if (v) handleIncomingPacket(v, false);
+    });
+    await ch.startNotifications();
+    addLog("SUB", `${label} 알림 활성화 (${ch.uuid})`);
+  }
+
+  async function tryWriteSyncCmd(ch) {
+    try {
+      if (ch.properties && ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === "function") {
+        await ch.writeValueWithoutResponse(BOSCH_CMD_SYNC_ON);
+        addLog("TX", `자동 수신 요청(noResp) | ${toHex(BOSCH_CMD_SYNC_ON)}`);
+      } else if (ch.properties && ch.properties.write && typeof ch.writeValue === "function") {
+        await ch.writeValue(BOSCH_CMD_SYNC_ON);
+        addLog("TX", `자동 수신 요청 | ${toHex(BOSCH_CMD_SYNC_ON)}`);
+      }
+    } catch (writeErr) {
+      addLog("WARN", `자동 수신 명령 생략 (${writeErr.name || "Error"}: ${writeErr.message || writeErr})`);
+    }
+  }
+
+  async function discoverAndSubscribeAll(server, alreadySubscribed) {
+    let subCount = 0;
+    const services = await server.getPrimaryServices();
+    addLog("GATT", `발견된 서비스 ${services.length}개`);
+    for (let i = 0; i < services.length; i++) {
+      const svc = services[i];
+      addLog("SVC", `[${i + 1}] ${svc.uuid}`);
+      try {
+        const chars = await svc.getCharacteristics();
+        for (let j = 0; j < chars.length; j++) {
+          const ch = chars[j];
+          const pStr = fmtCharProps(ch.properties);
+          addLog("CHR", `  ${ch.uuid} (${pStr})`);
+          if (
+            ch.properties &&
+            (ch.properties.notify || ch.properties.indicate) &&
+            !alreadySubscribed.has(ch.uuid)
+          ) {
+            try {
+              await subscribeCharacteristic(ch, "AUTO");
+              alreadySubscribed.add(ch.uuid);
+              subCount++;
+            } catch (se) {
+              addLog("WARN", `알림 실패 ${ch.uuid}: ${se.name || "Error"}: ${se.message || se}`);
+            }
+          }
+        }
+      } catch (ce) {
+        addLog("WARN", `특성 조회 실패 ${svc.uuid}: ${ce.name || "Error"}: ${ce.message || ce}`);
+      }
+    }
+    return subCount;
+  }
+
   async function connectBosch(useAcceptAll) {
     const app = getApp();
     if (!isBleSupported()) {
@@ -320,59 +396,78 @@
       updateBleUi();
       return false;
     }
+
+    let stage = "requestDevice";
     try {
       state.status = "connecting";
       updateBleUi();
+      addLog("BLE", useAcceptAll ? "전체 검색 시작 (acceptAllDevices)" : "Bosch/GLM 필터 검색 시작");
       const opts = useAcceptAll
-        ? { acceptAllDevices: true, optionalServices: [BOSCH_SERVICE_UUID] }
+        ? { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES }
         : {
-            filters: [{ namePrefix: "Bosch" }, { services: [BOSCH_SERVICE_UUID] }],
-            optionalServices: [BOSCH_SERVICE_UUID]
+            filters: [
+              { namePrefix: "GLM" },
+              { namePrefix: "Bosch" },
+              { namePrefix: "BOSCH" },
+              { namePrefix: "PLR" },
+              { services: [BOSCH_SERVICE_UUID] }
+            ],
+            optionalServices: OPTIONAL_SERVICES
           };
+
       const device = await navigator.bluetooth.requestDevice(opts);
       state.device = device;
       state.deviceName = device.name || "Bosch GLM";
       device.addEventListener("gattserverdisconnected", onDeviceDisconnected);
-      addLog("BLE", `장치 선택: ${state.deviceName}`);
+      addLog("BLE", `장치 선택됨: name="${device.name || "(없음)"}" id=${device.id || "(없음)"}`);
 
+      stage = "gatt.connect";
       const server = await device.gatt.connect();
       state.server = server;
-      const service = await server.getPrimaryService(BOSCH_SERVICE_UUID);
-      const ch = await service.getCharacteristic(BOSCH_CHAR_UUID);
-      state.characteristic = ch;
+      addLog("GATT", "GATT 서버 연결 완료");
 
-      ch.addEventListener("characteristicvaluechanged", (ev) => {
-        const v = ev && ev.target ? ev.target.value : null;
-        if (v) handleIncomingPacket(v, false);
-      });
-      await ch.startNotifications();
-      state.status = "waiting";
-      addLog("BLE", "알림(Notify/Indicate) 활성화 완료. 측정 대기 중");
+      const alreadySubscribed = new Set();
+      let subscribedAny = false;
 
-      // Send MT auto-send sync command (non-fatal if device streams passively)
+      // 1) Try known Bosch MT service & characteristic first
+      stage = "getPrimaryService";
       try {
-        if (typeof ch.writeValueWithoutResponse === "function" && ch.properties && ch.properties.writeWithoutResponse) {
-          await ch.writeValueWithoutResponse(BOSCH_CMD_SYNC_ON);
-          addLog("TX", `자동 수신 요청 | ${toHex(BOSCH_CMD_SYNC_ON)}`);
-        } else if (typeof ch.writeValue === "function") {
-          await ch.writeValue(BOSCH_CMD_SYNC_ON);
-          addLog("TX", `자동 수신 요청 | ${toHex(BOSCH_CMD_SYNC_ON)}`);
-        }
-      } catch (writeErr) {
-        addLog("WARN", `자동 수신 명령 생략 (${writeErr && writeErr.message ? writeErr.message : "미지원"})`);
+        const service = await server.getPrimaryService(BOSCH_SERVICE_UUID);
+        const ch = await service.getCharacteristic(BOSCH_CHAR_UUID);
+        state.characteristic = ch;
+        stage = "startNotifications";
+        await subscribeCharacteristic(ch, "BOSCH");
+        alreadySubscribed.add(ch.uuid);
+        subscribedAny = true;
+        await tryWriteSyncCmd(ch);
+      } catch (primaryErr) {
+        addLog("WARN", `기본 Bosch UUID 실패(${stage}): ${primaryErr.name || "Error"}: ${primaryErr.message || primaryErr}`);
       }
 
+      // 2) Always run full discovery if primary UUID missed (logs all services/chars for diagnostics)
+      if (!subscribedAny) {
+        stage = "getPrimaryServices";
+        const count = await discoverAndSubscribeAll(server, alreadySubscribed);
+        if (count > 0) subscribedAny = true;
+        addLog("GATT", `자동 탐색 구독 완료: ${count}개 특성`);
+      }
+
+      state.status = "waiting";
+      addLog("BLE", subscribedAny ? "수신 대기 중 (측정기에서 거리 측정)" : "연결됨 (알림 가능한 특성 없음 — 로그 확인 필요)");
       if (app) app.showToast(`${state.deviceName} 연결 완료`);
       updateBleUi();
       return true;
     } catch (err) {
       state.status = "disconnected";
-      const msg = err && err.message ? err.message : String(err);
-      if (err && err.name === "NotFoundError") {
-        addLog("BLE", "장치 선택이 취소되었습니다.");
-      } else {
-        addLog("ERR", msg);
-        if (app) app.showToast("블루투스 연결 실패. 로그를 확인해 주세요.", true);
+      const errName = err && err.name ? err.name : "Error";
+      const errMsg = err && err.message ? err.message : String(err);
+      const cancelHint = (stage === "requestDevice" && errName === "NotFoundError") ? " (선택 취소 또는 기기 미발견)" : "";
+      addLog("ERR", `[${stage}] ${errName}: ${errMsg}${cancelHint}`);
+      if (app) {
+        app.showToast(
+          cancelHint ? "블루투스 장치를 찾지 못했거나 취소되었습니다." : `연결 오류(${errName}): 로그를 확인해 주세요.`,
+          true
+        );
       }
       updateBleUi();
       return false;
