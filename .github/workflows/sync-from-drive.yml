@@ -25,23 +25,28 @@ jobs:
           fetch-depth: 1
 
       - name: Authenticate to Google Cloud
-        id: gcp_auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GDRIVE_SA_KEY }}
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
 
       - name: Download latest FieldSketch Pro zip from Google Drive
         id: fetch_zip
-        env:
-          ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
         run: |
           set -euo pipefail
+          python3 -m pip install -q google-auth
           python3 - << 'PY'
           import json, os, re, urllib.parse, urllib.request
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
 
-          token = os.environ["ACCESS_TOKEN"]
+          cred_path = os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
+          creds = service_account.Credentials.from_service_account_file(
+              cred_path,
+              scopes=["https://www.googleapis.com/auth/drive.readonly"],
+          )
+          creds.refresh(Request())
+          token = creds.token
+
           folder_id = os.environ["DRIVE_FOLDER_ID"]
           zip_re = re.compile(os.environ["ZIP_REGEX"], re.IGNORECASE)
 
