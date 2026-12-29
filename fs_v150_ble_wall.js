@@ -1,12 +1,14 @@
-/* FieldSketch Pro PWA v1.5.1 — Bosch GLM 50-27 CG Web Bluetooth & Wall-Tap Parametric Resize
+/* FieldSketch Pro PWA v1.5.2 — Bosch GLM 50-27 CG Web Bluetooth & Wall-Tap Parametric Resize
  * Additive module: preserves all v1.4.0 features intact.
  */
 (function (global) {
   "use strict";
 
-  const VERSION = "1.5.1";
-  const BOSCH_SERVICE_UUID = "00005301-0000-0041-5253-534f46540000";
-  const BOSCH_CHAR_UUID = "00004301-0000-0041-5253-534f46540000";
+  const VERSION = "1.5.2";
+  const BOSCH_SERVICE_UUID = "02a6c0d0-0451-4000-b000-fb3210111989";
+  const BOSCH_CHAR_UUID = "02a6c0d1-0451-4000-b000-fb3210111989";
+  const BOSCH_LEGACY_SERVICE_UUID = "00005301-0000-0041-5253-534f46540000";
+  const BOSCH_LEGACY_CHAR_UUID = "00004301-0000-0041-5253-534f46540000";
   // Bosch MT-protocol Sync Container / Auto-send enable frame (best-effort trigger)
   const BOSCH_CMD_SYNC_ON = new Uint8Array([0xC0, 0x55, 0x02, 0x01, 0x00, 0x1A]);
   const DEFAULT_PX_PER_MM = 0.1; // 100px = 1,000mm (1:100 fallback when sheet is uncalibrated)
@@ -314,6 +316,7 @@
 
   const OPTIONAL_SERVICES = [
     BOSCH_SERVICE_UUID,
+    BOSCH_LEGACY_SERVICE_UUID,
     "00001800-0000-1000-8000-00805f9b34fb",
     "00001801-0000-1000-8000-00805f9b34fb",
     "0000180a-0000-1000-8000-00805f9b34fb",
@@ -410,7 +413,8 @@
               { namePrefix: "Bosch" },
               { namePrefix: "BOSCH" },
               { namePrefix: "PLR" },
-              { services: [BOSCH_SERVICE_UUID] }
+              { services: [BOSCH_SERVICE_UUID] },
+              { services: [BOSCH_LEGACY_SERVICE_UUID] }
             ],
             optionalServices: OPTIONAL_SERVICES
           };
@@ -429,19 +433,26 @@
       const alreadySubscribed = new Set();
       let subscribedAny = false;
 
-      // 1) Try known Bosch MT service & characteristic first
-      stage = "getPrimaryService";
-      try {
-        const service = await server.getPrimaryService(BOSCH_SERVICE_UUID);
-        const ch = await service.getCharacteristic(BOSCH_CHAR_UUID);
-        state.characteristic = ch;
-        stage = "startNotifications";
-        await subscribeCharacteristic(ch, "BOSCH");
-        alreadySubscribed.add(ch.uuid);
-        subscribedAny = true;
-        await tryWriteSyncCmd(ch);
-      } catch (primaryErr) {
-        addLog("WARN", `기본 Bosch UUID 실패(${stage}): ${primaryErr.name || "Error"}: ${primaryErr.message || primaryErr}`);
+      // 1) Try confirmed GLM 50-27 CG service (02a6c0d0/02a6c0d1), then legacy 00005301/00004301
+      const targets = [
+        { svc: BOSCH_SERVICE_UUID, chr: BOSCH_CHAR_UUID, label: "GLM50-27" },
+        { svc: BOSCH_LEGACY_SERVICE_UUID, chr: BOSCH_LEGACY_CHAR_UUID, label: "BOSCH-LEGACY" }
+      ];
+      for (let ti = 0; ti < targets.length && !subscribedAny; ti++) {
+        const t = targets[ti];
+        stage = `getPrimaryService(${t.label})`;
+        try {
+          const service = await server.getPrimaryService(t.svc);
+          const ch = await service.getCharacteristic(t.chr);
+          state.characteristic = ch;
+          stage = `startNotifications(${t.label})`;
+          await subscribeCharacteristic(ch, t.label);
+          alreadySubscribed.add(ch.uuid);
+          subscribedAny = true;
+          await tryWriteSyncCmd(ch);
+        } catch (primaryErr) {
+          addLog("WARN", `${t.label} UUID 건너뜀(${stage}): ${primaryErr.name || "Error"}: ${primaryErr.message || primaryErr}`);
+        }
       }
 
       // 2) Always run full discovery if primary UUID missed (logs all services/chars for diagnostics)

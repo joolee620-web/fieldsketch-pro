@@ -1,5 +1,5 @@
-/* FieldSketch Pro PWA v1.5.1 — Offline-first Service Worker */
-const CACHE_NAME = "fieldsketch-pro-v1.5.1";
+/* FieldSketch Pro PWA v1.5.2 — Offline-first Service Worker */
+const CACHE_NAME = "fieldsketch-pro-v1.5.2";
 const ASSETS = [
   "./",
   "./index.html",
